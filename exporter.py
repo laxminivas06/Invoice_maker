@@ -352,8 +352,22 @@ def _generate_pdf_reportlab(inv: dict, cfg: dict, uploads_dir: Path) -> bytes:
         except Exception:
             pay_text_w = col_w
 
+    if cfg.get("account_holder") and py >= footer_top_y + 20:
+        c.setFillColor(navy)
+        c.setFont(font_bold, 8.5)
+        c.drawString(mid_x, py, "Account Holder")
+        py -= 11.5
+        ah_lines = simpleSplit(_safe_text(str(cfg["account_holder"]), unicode_ok), font_reg, 8.5, max(60, pay_text_w))
+        c.setFillColor(ink)
+        c.setFont(font_reg, 8.5)
+        for vline in ah_lines:
+            if py < footer_top_y + 10:
+                break
+            c.drawString(mid_x, py, vline)
+            py -= 11.5
+        py -= 3
+
     for label, val in [
-        ("Account Holder:", cfg.get("account_holder")),
         ("Account No:", cfg.get("account_number")),
         ("IFSC:", cfg.get("ifsc")),
         ("UPI ID:", cfg.get("upi_id")),
@@ -607,8 +621,18 @@ def _generate_png_pillow(inv: dict, cfg: dict, uploads_dir: Path) -> bytes:
         except Exception:
             pay_text_w = col_w
 
+    if cfg.get("account_holder") and py <= footer_top_y - 36:
+        draw.text((mid_x, py), "Account Holder", fill=navy, font=f_small_b)
+        py += 21
+        ah_lines = _wrap_pillow(draw, _safe_text(str(cfg["account_holder"]), unicode_ok), f_small, max(120, pay_text_w))
+        for vline in ah_lines:
+            if py > footer_top_y - 20:
+                break
+            draw.text((mid_x, py), vline, fill=ink, font=f_small)
+            py += 22
+        py += 6
+
     for label, val in [
-        ("Account Holder:", cfg.get("account_holder")),
         ("Account No:", cfg.get("account_number")),
         ("IFSC:", cfg.get("ifsc")),
         ("UPI ID:", cfg.get("upi_id")),

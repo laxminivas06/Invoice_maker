@@ -84,7 +84,12 @@
         <h3>Payment Information</h3>
         <div class="payment-body">
           <div class="payment-details">
-            {% if cfg.account_holder %}<p><b>Account Holder:</b> {{ cfg.account_holder }}</p>{% endif %}
+            {% if cfg.account_holder %}
+              <div class="payment-field">
+                <div class="payment-label">Account Holder</div>
+                <div class="payment-value">{{ cfg.account_holder }}</div>
+              </div>
+            {% endif %}
             {% if cfg.account_number %}<p><b>Account No:</b> {{ cfg.account_number }}</p>{% endif %}
             {% if cfg.ifsc %}<p><b>IFSC:</b> {{ cfg.ifsc }}</p>{% endif %}
             {% if cfg.upi_id %}<p><b>UPI ID:</b> {{ cfg.upi_id }}</p>{% endif %}
