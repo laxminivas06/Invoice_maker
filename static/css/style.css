@@ -1673,6 +1673,18 @@ td small {
   justify-content: flex-start;
   margin-top: 6px;
 }
+.seq-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.seq-input-row input {
+  flex: 1;
+  min-width: 0;
+}
+.seq-input-row .button {
+  flex-shrink: 0;
+}
 .wrap-form {
   flex-wrap: wrap;
 }

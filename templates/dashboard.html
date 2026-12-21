@@ -23,7 +23,7 @@
 <div class="stats">
   <div class="stat">
     <span>Total invoices</span>
-    <strong>{{ total }}</strong>
+    <strong id="dashboard-total-count">{{ total }}</strong>
   </div>
   <div class="stat">
     <span>Pending approval</span>
@@ -42,8 +42,8 @@
     {% endif %}
   </div>
   <div class="stat">
-    <span>Company</span>
-    <strong class="stat-company">{{ cfg.company_short }}</strong>
+    <span>Next invoice #</span>
+    <strong id="dashboard-next-seq">{{ cfg.invoice_prefix }}-{{ 2026 }}-{{ '%04d'|format(cfg.next_number|int) }}</strong>
   </div>
 </div>
 
@@ -100,7 +100,7 @@
                     <button type="submit" class="button success small">Approve</button>
                   </form>
                 {% endif %}
-                <form method="post" action="{{ url_for('delete_invoice', invoice_id=inv.id) }}" class="inline-form" onsubmit="return confirm('Permanently delete invoice {{ inv.number }}? This will remove the invoice record and all exported PDF/PNG files.');">
+                <form method="post" action="{{ url_for('delete_invoice', invoice_id=inv.id) }}" class="inline-form js-delete-invoice" data-number="{{ inv.number }}">
                   <input type="hidden" name="mode" value="permanent">
                   <button type="submit" class="button danger small">Delete</button>
                 </form>
@@ -299,4 +299,57 @@
   </div>
 </section>
 {% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const nextSeqEl = document.getElementById("dashboard-next-seq");
+  const totalEl = document.getElementById("dashboard-total-count");
+
+  async function refreshNextSeq() {
+    if (!nextSeqEl) return;
+    try {
+      const res = await fetch("/api/invoice/next-number");
+      const data = await res.json();
+      if (data.ok && data.formatted_number) {
+        nextSeqEl.textContent = data.formatted_number;
+      }
+    } catch (_e) {}
+  }
+
+  document.querySelectorAll(".js-delete-invoice").forEach((form) => {
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const num = form.dataset.number || "this invoice";
+      if (!window.confirm(`Permanently delete invoice ${num}? This will remove the invoice record and recalculate the sequence.`)) {
+        return;
+      }
+      const btn = form.querySelector("button[type=submit]");
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch(form.action, {
+          method: "POST",
+          headers: { "X-Requested-With": "fetch" },
+          body: new FormData(form),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          form.submit();
+          return;
+        }
+        const row = form.closest("tr");
+        if (row) row.remove();
+        if (nextSeqEl && data.formatted_next) nextSeqEl.textContent = data.formatted_next;
+        if (totalEl && typeof data.remaining_count === "number") totalEl.textContent = data.remaining_count;
+      } catch (_err) {
+        form.submit();
+      }
+    });
+  });
+
+  window.addEventListener("focus", refreshNextSeq);
+  refreshNextSeq();
+})();
+</script>
 {% endblock %}

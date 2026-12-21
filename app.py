@@ -330,9 +330,63 @@ def delete_export_files(inv_number):
                 app.logger.warning("Could not delete export file: %s", target)
 
 
-def make_invoice_number(cfg):
+def extract_sequence_number(inv_number, prefix=None, year=None):
+    """Extract the trailing integer sequence from an invoice number like AIV-2026-0001."""
+    raw = str(inv_number or "").strip()
+    if prefix and year:
+        expected = f"{prefix}-{year}-".upper()
+        if not raw.upper().startswith(expected):
+            return None
+        tail = raw[len(expected):]
+        return int(tail) if tail.isdigit() else None
+    m = re.search(r"-(\d+)$", raw)
+    return int(m.group(1)) if m else None
+
+
+def used_sequence_numbers(invoices, prefix, year, exclude_id=None):
+    """Return (set_of_upper_numbers, set_of_used_seq_ints) across invoices."""
+    used_nums = set()
+    used_seqs = set()
+    for inv in invoices:
+        if exclude_id and inv.get("id") == exclude_id:
+            continue
+        num = str(inv.get("number") or "").strip()
+        if num:
+            used_nums.add(num.upper())
+        seq = extract_sequence_number(num, prefix=prefix, year=year)
+        if seq is not None:
+            used_seqs.add(seq)
+    return used_nums, used_seqs
+
+
+def recalculate_next_number(invoices, cfg, start_from=1):
+    """Return the lowest unused positive integer sequence >= start_from."""
+    prefix = cfg.get("invoice_prefix", "AIV")
     year = date.today().year
-    return f'{cfg.get("invoice_prefix", "AIV")}-{year}-{int(cfg.get("next_number", 1)):04d}'
+    _, used_seqs = used_sequence_numbers(invoices, prefix, year)
+    n = max(1, int(start_from or 1))
+    while n in used_seqs:
+        n += 1
+    return n
+
+
+def make_invoice_number(cfg, seq_num=None):
+    year = date.today().year
+    seq = int(seq_num if seq_num is not None else cfg.get("next_number", 1))
+    return f'{cfg.get("invoice_prefix", "AIV")}-{year}-{seq:04d}'
+
+
+def sync_sequence_if_empty():
+    """Ensure next_number starts at 1 when there are no invoices and no manual override."""
+    with lock:
+        invoices = read_json(INVOICE_FILE, [])
+        cfg = settings()
+        if not invoices and not cfg.get("manual_next_number") and int(cfg.get("next_number", 1)) != 1:
+            cfg["next_number"] = 1
+            write_json(SETTINGS_FILE, cfg)
+
+
+sync_sequence_if_empty()
 
 
 def calculate_invoice(payload, cfg):
@@ -727,7 +781,28 @@ def new_invoice():
             payload = request.get_json(force=True)
             with lock:
                 cfg = settings()
-                number = make_invoice_number(cfg)
+                all_invoices = read_json(INVOICE_FILE, [])
+                prefix = cfg.get("invoice_prefix", "AIV")
+                year = date.today().year
+                used_nums, used_seqs = used_sequence_numbers(all_invoices, prefix, year)
+
+                raw_seq = payload.get("sequence_number")
+                if raw_seq not in (None, ""):
+                    try:
+                        seq = int(str(raw_seq).strip())
+                    except ValueError:
+                        raise ValueError("Invoice sequence number must be a whole number.")
+                    if seq < 1:
+                        raise ValueError("Invoice sequence number must be at least 1.")
+                else:
+                    seq = int(cfg.get("next_number", 1))
+                    if seq in used_seqs:
+                        seq = recalculate_next_number(all_invoices, cfg, start_from=1)
+
+                number = make_invoice_number(cfg, seq)
+                if number.upper() in used_nums or seq in used_seqs:
+                    raise ValueError(f"Invoice number {number} already exists. Choose a different sequence number.")
+
                 calculated = calculate_invoice(payload, cfg)
                 inv_date = payload.get("invoice_date") or date.today().isoformat()
                 customer = _extract_customer(payload)
@@ -737,6 +812,7 @@ def new_invoice():
                 invoice = {
                     "id": uuid.uuid4().hex,
                     "number": number,
+                    "sequence_number": seq,
                     "invoice_type": payload.get("invoice_type", "Tax Invoice"),
                     "invoice_date": inv_date,
                     "due_date": payload.get("due_date", ""),
@@ -756,10 +832,17 @@ def new_invoice():
                     "company_snapshot": snapshot,
                     **calculated,
                 }
-                all_invoices = read_json(INVOICE_FILE, [])
                 all_invoices.append(invoice)
                 write_json(INVOICE_FILE, all_invoices)
-                cfg["next_number"] = int(cfg.get("next_number", 1)) + 1
+
+                # Advance sequence: if user intentionally set/jumped to a custom number, continue from seq + 1; otherwise fill lowest unused
+                prev_next = int(cfg.get("next_number", 1))
+                if (raw_seq not in (None, "") and seq > prev_next) or cfg.get("manual_next_number"):
+                    cfg["next_number"] = recalculate_next_number(all_invoices, cfg, start_from=seq + 1)
+                else:
+                    cfg["next_number"] = recalculate_next_number(all_invoices, cfg, start_from=1)
+                if not cfg.get("manual_next_number"):
+                    cfg.pop("manual_next_number", None)
                 write_json(SETTINGS_FILE, cfg)
                 rbac.log_event(
                     action="INVOICE_CREATED",
@@ -950,15 +1033,28 @@ def delete_invoice(invoice_id):
             remaining = [x for x in invoices if x.get("id") != invoice_id]
             write_json(INVOICE_FILE, remaining)
             delete_export_files(number)
+            cfg = settings()
+            cfg["next_number"] = recalculate_next_number(remaining, cfg, start_from=1)
+            cfg.pop("manual_next_number", None)
+            write_json(SETTINGS_FILE, cfg)
             rbac.log_event(
                 action="INVOICE_DELETED_PERMANENT",
                 actor_email=user["email"],
                 actor_role=user["role"],
                 target_email=number,
-                details=f"Permanently deleted invoice {number} and its PDF/PNG exports.",
+                details=f"Permanently deleted invoice {number} and recalculated next sequence to {cfg['next_number']}.",
                 ip_address=client_ip(),
             )
-            flash(f"Invoice {number} was permanently deleted.", "success")
+            if _is_api_request() or request.headers.get("X-Requested-With") == "fetch":
+                return jsonify({
+                    "ok": True,
+                    "deleted_id": invoice_id,
+                    "deleted_number": number,
+                    "next_number": cfg["next_number"],
+                    "formatted_next": make_invoice_number(cfg),
+                    "remaining_count": len([x for x in remaining if not x.get("deleted")]),
+                })
+            flash(f"Invoice {number} was permanently deleted. Next sequence: {make_invoice_number(cfg)}.", "success")
     return redirect(url_for("dashboard"))
 
 
@@ -1373,6 +1469,25 @@ def admin_settings():
             cfg["default_tax_rate"] = float(request.form.get("default_tax_rate", 18))
             cfg["payment_due_days"] = int(request.form.get("payment_due_days", 7))
             cfg["invoice_prefix"] = re.sub(r"[^A-Za-z0-9-]", "", cfg["invoice_prefix"])[:12] or "AIV"
+            raw_next = request.form.get("next_number", "").strip()
+            if raw_next:
+                try:
+                    new_next = int(raw_next)
+                except ValueError:
+                    raise ValueError("Next invoice sequence must be a whole number.")
+                if new_next < 1:
+                    raise ValueError("Next invoice sequence must be at least 1.")
+                all_invoices = read_json(INVOICE_FILE, [])
+                used_nums, used_seqs = used_sequence_numbers(all_invoices, cfg["invoice_prefix"], date.today().year)
+                candidate = make_invoice_number(cfg, new_next)
+                if candidate.upper() in used_nums or new_next in used_seqs:
+                    raise ValueError(f"Invoice number {candidate} already exists. Choose an unused sequence number.")
+                cfg["next_number"] = new_next
+                auto_next = recalculate_next_number(all_invoices, cfg, start_from=1)
+                if new_next != auto_next:
+                    cfg["manual_next_number"] = True
+                else:
+                    cfg.pop("manual_next_number", None)
             terms = [x.strip() for x in request.form.get("terms", "").splitlines() if x.strip()]
             cfg["terms"] = terms[:30]
             for field, key in [("logo_file", "logo"), ("qr_file", "qr_image"), ("signature_file", "signature")]:
@@ -1393,6 +1508,80 @@ def admin_settings():
         except Exception as e:
             flash(str(e), "error")
     return render_template("settings.html", cfg=cfg)
+
+
+@app.route("/api/invoice/next-number", methods=["GET", "POST"])
+@login_required
+def api_invoice_next_number():
+    user = get_current_user()
+    if request.method == "POST":
+        if user.get("role") != "ADMIN":
+            return jsonify({"ok": False, "error": "Administrator privileges required."}), 403
+        data = request.get_json(silent=True) or {}
+        with lock:
+            cfg = settings()
+            all_invoices = read_json(INVOICE_FILE, [])
+            prefix = cfg.get("invoice_prefix", "AIV")
+            year = date.today().year
+            if data.get("reset"):
+                new_next = recalculate_next_number(all_invoices, cfg, start_from=1)
+                cfg["next_number"] = new_next
+                cfg.pop("manual_next_number", None)
+            else:
+                try:
+                    new_next = int(data.get("next_number"))
+                except (TypeError, ValueError):
+                    return jsonify({"ok": False, "error": "Sequence number must be a whole number."}), 400
+                if new_next < 1:
+                    return jsonify({"ok": False, "error": "Sequence number must be at least 1."}), 400
+                used_nums, used_seqs = used_sequence_numbers(all_invoices, prefix, year)
+                candidate = make_invoice_number(cfg, new_next)
+                if candidate.upper() in used_nums or new_next in used_seqs:
+                    return jsonify({"ok": False, "error": f"Invoice number {candidate} already exists."}), 409
+                cfg["next_number"] = new_next
+                auto_next = recalculate_next_number(all_invoices, cfg, start_from=1)
+                if new_next != auto_next:
+                    cfg["manual_next_number"] = True
+                else:
+                    cfg.pop("manual_next_number", None)
+            write_json(SETTINGS_FILE, cfg)
+            rbac.log_event(
+                action="SEQUENCE_UPDATED",
+                actor_email=user["email"],
+                actor_role=user["role"],
+                target_email=make_invoice_number(cfg),
+                details=f"Updated next invoice sequence to {cfg['next_number']} ({make_invoice_number(cfg)}).",
+                ip_address=client_ip(),
+            )
+            _, used_seqs = used_sequence_numbers(all_invoices, prefix, year)
+            return jsonify({
+                "ok": True,
+                "next_number": int(cfg["next_number"]),
+                "formatted_number": make_invoice_number(cfg),
+                "prefix": prefix,
+                "year": year,
+                "used_sequences": sorted(used_seqs),
+            })
+
+    with lock:
+        cfg = settings()
+        all_invoices = read_json(INVOICE_FILE, [])
+        prefix = cfg.get("invoice_prefix", "AIV")
+        year = date.today().year
+        _, used_seqs = used_sequence_numbers(all_invoices, prefix, year)
+        next_num = int(cfg.get("next_number", 1))
+        if next_num in used_seqs or (not all_invoices and not cfg.get("manual_next_number")):
+            next_num = recalculate_next_number(all_invoices, cfg, start_from=1)
+            cfg["next_number"] = next_num
+            write_json(SETTINGS_FILE, cfg)
+        return jsonify({
+            "ok": True,
+            "next_number": next_num,
+            "formatted_number": make_invoice_number(cfg, next_num),
+            "prefix": prefix,
+            "year": year,
+            "used_sequences": sorted(used_seqs),
+        })
 
 
 @app.route("/health")

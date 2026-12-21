@@ -41,6 +41,16 @@
           Due date
           <input id="due_date" type="date" value="{{ edit_invoice.due_date if is_edit else '' }}">
         </label>
+        {% if not is_edit %}
+        <label>
+          Invoice sequence #
+          <div class="seq-input-row">
+            <input id="sequence_number" type="number" min="1" step="1" value="{{ cfg.next_number }}" required>
+            <button type="button" class="button secondary small" id="refresh-seq-btn" title="Refresh next available sequence">↻</button>
+          </div>
+          <small class="field-hint">Number: <strong id="sequence-preview">{{ cfg.invoice_prefix }}-{{ today[:4] }}-{{ '%04d'|format(cfg.next_number|int) }}</strong> · <span id="sequence-status">Auto-assigned</span></small>
+        </label>
+        {% endif %}
         <div class="field-group">
           <span class="field-label">Currency</span>
           <div class="currency-picker" data-currency-picker>

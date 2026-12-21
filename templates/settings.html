@@ -63,8 +63,15 @@
 
     <h2 class="section-gap">Invoice preferences</h2>
     <div class="fields two">
-      <label>Invoice prefix<input name="invoice_prefix" value="{{ cfg.invoice_prefix }}"></label>
-      <label>Next invoice sequence<input value="{{ cfg.next_number }}" disabled><small class="field-hint">Managed automatically by the system.</small></label>
+      <label>Invoice prefix<input id="settings-prefix" name="invoice_prefix" value="{{ cfg.invoice_prefix }}"></label>
+      <label>
+        Next invoice sequence
+        <div class="seq-input-row">
+          <input id="settings-next-number" type="number" min="1" step="1" name="next_number" value="{{ cfg.next_number }}" required>
+          <button type="button" class="button secondary small" id="reset-seq-btn" title="Recalculate to lowest unused sequence">Auto</button>
+        </div>
+        <small class="field-hint">Preview: <strong id="settings-seq-preview">{{ cfg.invoice_prefix }}-{{ 2026 }}-{{ '%04d'|format(cfg.next_number|int) }}</strong> · <span id="settings-seq-status">Editable; duplicates prevented.</span></small>
+      </label>
       <div class="field-group span-two">
         <span class="field-label">Default currency</span>
         <div class="currency-picker" data-currency-picker>
@@ -83,4 +90,68 @@
     <div class="form-actions"><button class="button primary" type="submit">Save settings</button></div>
   </section>
 </form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const prefixInput = document.getElementById("settings-prefix");
+  const seqInput = document.getElementById("settings-next-number");
+  const preview = document.getElementById("settings-seq-preview");
+  const statusEl = document.getElementById("settings-seq-status");
+  const resetBtn = document.getElementById("reset-seq-btn");
+  if (!prefixInput || !seqInput || !preview) return;
+
+  let usedSeqs = new Set();
+  let currentYear = new Date().getFullYear();
+
+  function renderPreview() {
+    const pfx = (prefixInput.value || "AIV").replace(/[^A-Za-z0-9-]/g, "").slice(0, 12) || "AIV";
+    const num = Math.max(1, parseInt(seqInput.value || "1", 10) || 1);
+    preview.textContent = `${pfx}-${currentYear}-${String(num).padStart(4, "0")}`;
+    if (usedSeqs.has(num)) {
+      statusEl.textContent = "Already in use — choose a different number.";
+      statusEl.className = "error-text";
+    } else {
+      statusEl.textContent = "Available.";
+      statusEl.className = "";
+    }
+  }
+
+  async function syncSeq() {
+    try {
+      const res = await fetch("/api/invoice/next-number");
+      const data = await res.json();
+      if (data.ok) {
+        currentYear = data.year;
+        usedSeqs = new Set(data.used_sequences || []);
+        seqInput.value = data.next_number;
+        renderPreview();
+      }
+    } catch (_e) {}
+  }
+
+  if (resetBtn) {
+    resetBtn.addEventListener("click", async () => {
+      try {
+        const res = await fetch("/api/invoice/next-number", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reset: true }),
+        });
+        const data = await res.json();
+        if (data.ok) {
+          usedSeqs = new Set(data.used_sequences || []);
+          seqInput.value = data.next_number;
+          renderPreview();
+        }
+      } catch (_e) {}
+    });
+  }
+
+  prefixInput.addEventListener("input", renderPreview);
+  seqInput.addEventListener("input", renderPreview);
+  syncSeq();
+})();
+</script>
 {% endblock %}

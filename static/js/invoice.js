@@ -6,6 +6,63 @@
   const val = (id) => document.getElementById(id).value;
   const fmt = (amount, code) => cur.formatCurrency(amount, code);
 
+  // Dynamic invoice sequence preview & live sync
+  const seqInput = document.getElementById("sequence_number");
+  const seqPreview = document.getElementById("sequence-preview");
+  const seqStatus = document.getElementById("sequence-status");
+  const refreshSeqBtn = document.getElementById("refresh-seq-btn");
+  let seqMeta = { prefix: "AIV", year: new Date().getFullYear(), used: new Set() };
+  let userEditedSeq = false;
+
+  function renderSeqPreview() {
+    if (!seqInput || !seqPreview) return;
+    const num = Math.max(1, parseInt(seqInput.value || "1", 10) || 1);
+    seqPreview.textContent = `${seqMeta.prefix}-${seqMeta.year}-${String(num).padStart(4, "0")}`;
+    if (seqStatus) {
+      if (seqMeta.used.has(num)) {
+        seqStatus.textContent = "Already exists — pick another";
+        seqStatus.className = "error-text";
+      } else {
+        seqStatus.textContent = userEditedSeq ? "Custom sequence" : "Auto-assigned";
+        seqStatus.className = "";
+      }
+    }
+  }
+
+  async function fetchNextSequence(forceUpdate) {
+    if (!seqInput) return;
+    try {
+      const res = await fetch("/api/invoice/next-number");
+      const data = await res.json();
+      if (!data.ok) return;
+      seqMeta = {
+        prefix: data.prefix || "AIV",
+        year: data.year || new Date().getFullYear(),
+        used: new Set(data.used_sequences || []),
+      };
+      if (forceUpdate || !userEditedSeq) {
+        seqInput.value = data.next_number;
+        userEditedSeq = false;
+      }
+      renderSeqPreview();
+    } catch (_e) {}
+  }
+
+  if (seqInput) {
+    seqInput.addEventListener("input", () => {
+      userEditedSeq = true;
+      renderSeqPreview();
+    });
+    if (refreshSeqBtn) {
+      refreshSeqBtn.addEventListener("click", () => fetchNextSequence(true));
+    }
+    window.addEventListener("focus", () => fetchNextSequence(false));
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) fetchNextSequence(false);
+    });
+    fetchNextSequence(false);
+  }
+
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, (c) =>
       ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
@@ -103,6 +160,7 @@
       invoice_type: val("invoice_type"),
       invoice_date: val("invoice_date"),
       due_date: val("due_date"),
+      sequence_number: seqInput ? seqInput.value : undefined,
       currency: val("currency"),
       customer_name: val("customer_name"),
       customer_phone: val("customer_phone"),
