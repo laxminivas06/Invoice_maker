@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Authorized Users | AIVONTRAA{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">ACCESS MANAGEMENT</p>
+    <h1>Authorized users</h1>
+    <p class="muted">View and manage every authorized Google account across ADMIN, EMPLOYEE, and USER roles.</p>
+  </div>
+  <div class="actions">
+    <a class="button secondary" href="{{ url_for('admin_administrators') }}">Administrators</a>
+    <a class="button secondary" href="{{ url_for('admin_employees') }}">Employees</a>
+    <a class="button secondary" href="{{ url_for('admin_logs') }}">Audit logs</a>
+  </div>
+</div>
+
+<section class="panel">
+  <h2>Add authorized account</h2>
+  <form method="post" action="{{ url_for('admin_add_user') }}" class="inline-add-form wrap-form">
+    <input type="hidden" name="next" value="{{ url_for('admin_users', role=role_filter, q=query) }}">
+    <input type="email" name="email" placeholder="Google email address" required>
+    <select name="role" class="compact-select" aria-label="Role">
+      <option value="EMPLOYEE">EMPLOYEE</option>
+      <option value="USER">USER (Normal User)</option>
+      <option value="ADMIN">ADMIN</option>
+    </select>
+    <input type="text" name="display_name" placeholder="Display name (optional)">
+    <button type="submit" class="button primary">＋ Add account</button>
+  </form>
+</section>
+
+<section class="panel">
+  <div class="panel-heading">
+    <div class="tab-bar">
+      <a class="tab-link {% if not role_filter %}active{% endif %}" href="{{ url_for('admin_users', q=query) }}">All</a>
+      {% for r in valid_roles %}
+        <a class="tab-link {% if role_filter == r %}active{% endif %}" href="{{ url_for('admin_users', role=r, q=query) }}">{{ r }}</a>
+      {% endfor %}
+    </div>
+    <form method="get" action="{{ url_for('admin_users') }}" class="search-form">
+      {% if role_filter %}<input type="hidden" name="role" value="{{ role_filter }}">{% endif %}
+      <input type="search" name="q" value="{{ query }}" placeholder="Search by email...">
+      <button type="submit" class="button secondary small">Search</button>
+    </form>
+  </div>
+
+  <div class="table-wrap">
+    <table class="responsive-table dashboard-table">
+      <thead>
+        <tr>
+          <th>Google Email</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th>Date Added</th>
+          <th>Added By</th>
+          <th>Last Login</th>
+          <th>Permissions / Controls</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td data-label="Google Email">
+            <div class="cell-stack">
+              <strong>{{ u.email }}</strong>
+              {% if u.display_name and u.display_name != u.email %}<small>{{ u.display_name }}</small>{% endif %}
+            </div>
+          </td>
+          <td data-label="Role"><span class="role-badge role-{{ u.role|lower }}">{{ u.role }}</span></td>
+          <td data-label="Status"><span class="pill {% if u.active %}issued{% else %}status-rejected{% endif %}">{{ 'Active' if u.active else 'Inactive' }}</span></td>
+          <td data-label="Date Added">{{ u.added_at[:10] if u.added_at else '—' }}</td>
+          <td data-label="Added By">{{ u.added_by or '—' }}</td>
+          <td data-label="Last Login">{{ u.last_login or 'Never' }}</td>
+          <td data-label="Controls" class="user-controls-cell">
+            {% if u.email != current_user.email %}
+              <div class="control-stack">
+                <div class="row-actions">
+                  <form method="post" action="{{ url_for('admin_change_role') }}" class="inline-form">
+                    <input type="hidden" name="email" value="{{ u.email }}">
+                    <input type="hidden" name="next" value="{{ url_for('admin_users', role=role_filter, q=query) }}">
+                    <select name="role" class="compact-select">
+                      {% for r in valid_roles %}
+                        <option value="{{ r }}" {% if u.role == r %}selected{% endif %}>{{ r }}</option>
+                      {% endfor %}
+                    </select>
+                    <button type="submit" class="button secondary small">Set role</button>
+                  </form>
+                  <form method="post" action="{{ url_for('admin_toggle_status') }}" class="inline-form">
+                    <input type="hidden" name="email" value="{{ u.email }}">
+                    <input type="hidden" name="active" value="{{ '0' if u.active else '1' }}">
+                    <input type="hidden" name="next" value="{{ url_for('admin_users', role=role_filter, q=query) }}">
+                    <button type="submit" class="button secondary small">{{ 'Deactivate' if u.active else 'Activate' }}</button>
+                  </form>
+                  <form method="post" action="{{ url_for('admin_remove_user') }}" class="inline-form" onsubmit="return confirm('Remove authorization for {{ u.email }}?');">
+                    <input type="hidden" name="email" value="{{ u.email }}">
+                    <input type="hidden" name="next" value="{{ url_for('admin_users', role=role_filter, q=query) }}">
+                    <button type="submit" class="button danger small">Remove</button>
+                  </form>
+                </div>
+                {% if u.role == 'USER' %}
+                <details class="history-details">
+                  <summary>Configure USER permissions</summary>
+                  <form method="post" action="{{ url_for('admin_update_permissions') }}" class="perm-form">
+                    <input type="hidden" name="email" value="{{ u.email }}">
+                    <input type="hidden" name="next" value="{{ url_for('admin_users', role=role_filter, q=query) }}">
+                    <label class="perm-check"><input type="checkbox" name="can_create_invoice" {% if u.permissions.can_create_invoice %}checked{% endif %}> Create invoices</label>
+                    <label class="perm-check"><input type="checkbox" name="can_view_own_invoices" {% if u.permissions.can_view_own_invoices %}checked{% endif %}> View own invoices</label>
+                    <label class="perm-check"><input type="checkbox" name="can_view_all_invoices" {% if u.permissions.can_view_all_invoices %}checked{% endif %}> View all invoices</label>
+                    <label class="perm-check"><input type="checkbox" name="can_edit_own_pending" {% if u.permissions.can_edit_own_pending %}checked{% endif %}> Edit own pending invoices</label>
+                    <label class="perm-check"><input type="checkbox" name="can_download_exports" {% if u.permissions.can_download_exports %}checked{% endif %}> Download PDF/PNG</label>
+                    <button type="submit" class="button primary small">Save permissions</button>
+                  </form>
+                </details>
+                {% endif %}
+              </div>
+            {% else %}
+              <span class="tiny muted">Current user (protected)</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="muted">No authorized users found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

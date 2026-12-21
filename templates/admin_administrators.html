@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Administrators | AIVONTRAA{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">ACCESS MANAGEMENT</p>
+    <h1>Administrators</h1>
+    <p class="muted">Manage administrator Google accounts, inspect login history, and review permission changes.</p>
+  </div>
+  <div class="actions">
+    <a class="button secondary" href="{{ url_for('admin_employees') }}">Employees</a>
+    <a class="button secondary" href="{{ url_for('admin_users') }}">All users</a>
+    <a class="button secondary" href="{{ url_for('admin_logs') }}">Audit logs</a>
+  </div>
+</div>
+
+<section class="panel">
+  <h2>Add administrator</h2>
+  <form method="post" action="{{ url_for('admin_add_user') }}" class="inline-add-form wrap-form">
+    <input type="hidden" name="role" value="ADMIN">
+    <input type="hidden" name="next" value="{{ url_for('admin_administrators') }}">
+    <input type="email" name="email" placeholder="Google email address (e.g. name@gmail.com)" required>
+    <input type="text" name="display_name" placeholder="Display name (optional)">
+    <button type="submit" class="button primary">＋ Add administrator</button>
+  </form>
+  <p class="help">All administrators share full administrative permissions. The last active administrator cannot be removed, deactivated, or demoted, and users cannot change their own role.</p>
+</section>
+
+<section class="panel">
+  <div class="panel-heading">
+    <h2>Registered administrators ({{ admins|length }})</h2>
+  </div>
+  <div class="table-wrap">
+    <table class="responsive-table dashboard-table">
+      <thead>
+        <tr>
+          <th>Google Email</th>
+          <th>Status</th>
+          <th>Date Added</th>
+          <th>Added By</th>
+          <th>Last Login</th>
+          <th>Login History</th>
+          <th class="actions-col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in admins %}
+        <tr>
+          <td data-label="Google Email">
+            <div class="cell-stack">
+              <strong>{{ u.email }}</strong>
+              {% if u.display_name and u.display_name != u.email %}<small>{{ u.display_name }}</small>{% endif %}
+            </div>
+          </td>
+          <td data-label="Status">
+            <span class="pill {% if u.active %}issued{% else %}status-rejected{% endif %}">{{ 'Active' if u.active else 'Inactive' }}</span>
+          </td>
+          <td data-label="Date Added">{{ u.added_at[:10] if u.added_at else '—' }}</td>
+          <td data-label="Added By">{{ u.added_by or '—' }}</td>
+          <td data-label="Last Login">{{ u.last_login or 'Never' }}</td>
+          <td data-label="Login History">
+            {% if u.login_history %}
+              <details class="history-details">
+                <summary>{{ u.login_history|length }} login(s)</summary>
+                <ul class="history-list">
+                  {% for lh in u.login_history[:10] %}
+                    <li>{{ lh.timestamp }} · {{ lh.provider }}{% if lh.ip_address %} ({{ lh.ip_address }}){% endif %}</li>
+                  {% endfor %}
+                </ul>
+              </details>
+            {% else %}
+              <span class="tiny muted">No logins yet</span>
+            {% endif %}
+          </td>
+          <td data-label="Actions" class="row-actions">
+            {% if u.email != current_user.email %}
+              <form method="post" action="{{ url_for('admin_change_role') }}" class="inline-form">
+                <input type="hidden" name="email" value="{{ u.email }}">
+                <input type="hidden" name="next" value="{{ url_for('admin_administrators') }}">
+                <select name="role" class="compact-select" aria-label="Change role for {{ u.email }}">
+                  {% for r in valid_roles %}
+                    <option value="{{ r }}" {% if u.role == r %}selected{% endif %}>{{ r }}</option>
+                  {% endfor %}
+                </select>
+                <button type="submit" class="button secondary small">Set role</button>
+              </form>
+              <form method="post" action="{{ url_for('admin_toggle_status') }}" class="inline-form">
+                <input type="hidden" name="email" value="{{ u.email }}">
+                <input type="hidden" name="active" value="{{ '0' if u.active else '1' }}">
+                <input type="hidden" name="next" value="{{ url_for('admin_administrators') }}">
+                <button type="submit" class="button secondary small">{{ 'Deactivate' if u.active else 'Activate' }}</button>
+              </form>
+              <form method="post" action="{{ url_for('admin_remove_user') }}" class="inline-form" onsubmit="return confirm('Remove administrator access for {{ u.email }}?');">
+                <input type="hidden" name="email" value="{{ u.email }}">
+                <input type="hidden" name="next" value="{{ url_for('admin_administrators') }}">
+                <button type="submit" class="button danger small">Remove</button>
+              </form>
+            {% else %}
+              <span class="tiny muted">Current user (protected)</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="muted">No administrators registered.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Recent administrator permission changes</h2>
+  {% if admin_logs %}
+  <div class="table-wrap">
+    <table class="responsive-table dashboard-table">
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>Action</th>
+          <th>Actor</th>
+          <th>Target</th>
+          <th>Details</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in admin_logs %}
+        <tr>
+          <td data-label="Timestamp" class="nowrap">{{ entry.timestamp }}</td>
+          <td data-label="Action"><span class="pill status-pending">{{ entry.action }}</span></td>
+          <td data-label="Actor">{{ entry.actor_email }}</td>
+          <td data-label="Target">{{ entry.target_email or '—' }}</td>
+          <td data-label="Details">{{ entry.details }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">No permission change logs yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

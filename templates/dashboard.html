@@ -5,9 +5,19 @@
   <div>
     <p class="eyebrow">WORKSPACE</p>
     <h1>Invoice dashboard</h1>
-    <p class="muted">Create, manage, download, and delete your business invoices.</p>
+    <p class="muted">
+      {% if current_user.role == 'ADMIN' %}
+        Full administrative control over invoices, approvals, users, and audit logs.
+      {% elif current_user.role == 'EMPLOYEE' %}
+        Create invoices, edit pending drafts, and track approval status.
+      {% else %}
+        Viewing resources explicitly permitted by your administrator.
+      {% endif %}
+    </p>
   </div>
-  <a class="button primary" href="{{ url_for('new_invoice') }}">＋ Create invoice</a>
+  {% if has_permission(current_user, 'can_create_invoice') %}
+    <a class="button primary" href="{{ url_for('new_invoice') }}">＋ Create invoice</a>
+  {% endif %}
 </div>
 
 <div class="stats">
@@ -16,8 +26,8 @@
     <strong>{{ total }}</strong>
   </div>
   <div class="stat">
-    <span>Issued invoices</span>
-    <strong>{{ issued }}</strong>
+    <span>Pending approval</span>
+    <strong>{{ pending_count }}</strong>
   </div>
   <div class="stat stat-totals">
     <span>Total billed</span>
@@ -39,8 +49,14 @@
 
 <section class="panel">
   <div class="panel-heading">
-    <h2>Recent invoices</h2>
-    <span class="muted tiny">Stored as editable structured JSON</span>
+    <div class="tab-bar" role="tablist" aria-label="Invoice filters">
+      <a class="tab-link {% if active_tab == 'active' %}active{% endif %}" href="{{ url_for('dashboard', tab='active') }}">All invoices ({{ total }})</a>
+      <a class="tab-link {% if active_tab == 'pending' %}active{% endif %}" href="{{ url_for('dashboard', tab='pending') }}">Pending ({{ pending_count }})</a>
+      {% if current_user.role == 'ADMIN' %}
+        <a class="tab-link {% if active_tab == 'trash' %}active{% endif %}" href="{{ url_for('dashboard', tab='trash') }}">Trash ({{ trash_count }})</a>
+      {% endif %}
+    </div>
+    <span class="muted tiny">Stored as structured JSON</span>
   </div>
   {% if invoices %}
   <div class="table-wrap responsive-table-wrap">
@@ -51,7 +67,7 @@
           <th>Customer</th>
           <th>Date</th>
           <th>Amount</th>
-          <th>Status</th>
+          <th>Approval</th>
           <th class="actions-col">Actions</th>
         </tr>
       </thead>
@@ -61,18 +77,43 @@
           <td data-label="Invoice">
             <div class="cell-stack">
               <strong>{{ inv.number }}</strong>
-              <small>INVOICE</small>
+              <small>INVOICE{% if current_user.role == 'ADMIN' %} · {{ inv.created_by }}{% endif %}</small>
             </div>
           </td>
           <td data-label="Customer">{{ inv.customer.name }}</td>
           <td data-label="Date">{{ inv.invoice_date }}</td>
           <td data-label="Amount" class="amount">{{ inv.grand_total|currency(inv.currency) }}</td>
-          <td data-label="Status"><span class="pill issued">{{ inv.status }}</span></td>
+          <td data-label="Approval">
+            {% set st = inv.approval_status or 'Approved' %}
+            <span class="pill status-{{ st|lower }}">{{ st }}</span>
+          </td>
           <td data-label="Actions" class="row-actions">
-            <a class="button secondary small" href="{{ url_for('view_invoice', invoice_id=inv.id) }}">Open →</a>
-            <form method="post" action="{{ url_for('delete_invoice', invoice_id=inv.id) }}" class="inline-form" onsubmit="return confirm('Permanently delete invoice {{ inv.number }}? This will remove the invoice record and all exported PDF/PNG files.');">
-              <button type="submit" class="button danger small">Delete</button>
-            </form>
+            {% if not inv.deleted %}
+              <a class="button secondary small" href="{{ url_for('view_invoice', invoice_id=inv.id) }}">Open →</a>
+              {% if can_edit_invoice(current_user, inv) %}
+                <a class="button secondary small" href="{{ url_for('edit_invoice', invoice_id=inv.id) }}">Edit</a>
+              {% endif %}
+              {% if current_user.role == 'ADMIN' %}
+                {% if (inv.approval_status or 'Approved') == 'Pending' %}
+                  <form method="post" action="{{ url_for('approve_invoice', invoice_id=inv.id) }}" class="inline-form">
+                    <input type="hidden" name="next" value="{{ url_for('dashboard', tab=active_tab) }}">
+                    <button type="submit" class="button success small">Approve</button>
+                  </form>
+                {% endif %}
+                <form method="post" action="{{ url_for('delete_invoice', invoice_id=inv.id) }}" class="inline-form" onsubmit="return confirm('Permanently delete invoice {{ inv.number }}? This will remove the invoice record and all exported PDF/PNG files.');">
+                  <input type="hidden" name="mode" value="permanent">
+                  <button type="submit" class="button danger small">Delete</button>
+                </form>
+              {% endif %}
+            {% else %}
+              <form method="post" action="{{ url_for('restore_invoice', invoice_id=inv.id) }}" class="inline-form">
+                <button type="submit" class="button success small">Restore</button>
+              </form>
+              <form method="post" action="{{ url_for('delete_invoice', invoice_id=inv.id) }}" class="inline-form" onsubmit="return confirm('Permanently delete invoice {{ inv.number }} from Trash? This cannot be undone.');">
+                <input type="hidden" name="mode" value="permanent">
+                <button type="submit" class="button danger small">Delete forever</button>
+              </form>
+            {% endif %}
           </td>
         </tr>
         {% endfor %}
@@ -82,10 +123,180 @@
   {% else %}
   <div class="empty">
     <div class="empty-icon">▤</div>
-    <h3>No invoices yet</h3>
-    <p>Create your first AIVONTRAA invoice to get started.</p>
-    <a class="button primary" href="{{ url_for('new_invoice') }}">Create first invoice</a>
+    <h3>No invoices here</h3>
+    <p>{% if active_tab == 'trash' %}Trash is empty.{% elif active_tab == 'pending' %}No invoices are awaiting approval.{% else %}Create your first AIVONTRAA invoice to get started.{% endif %}</p>
+    {% if active_tab == 'active' and has_permission(current_user, 'can_create_invoice') %}
+      <a class="button primary" href="{{ url_for('new_invoice') }}">Create first invoice</a>
+    {% endif %}
   </div>
   {% endif %}
 </section>
+
+{% if current_user.role == 'ADMIN' %}
+<div class="section-divider-head">
+  <p class="eyebrow">ACCESS MANAGEMENT</p>
+  <h2>Email Authorization Overview</h2>
+</div>
+
+<!-- Section A: Administrators -->
+<section class="panel" id="section-admins">
+  <div class="panel-heading">
+    <div>
+      <h2>A. Administrators ({{ admins|length }})</h2>
+      <p class="tiny muted">Google accounts with full administrative privileges.</p>
+    </div>
+    <a class="button secondary small" href="{{ url_for('admin_administrators') }}">Manage administrators →</a>
+  </div>
+  <form method="post" action="{{ url_for('admin_add_user') }}" class="inline-add-form">
+    <input type="hidden" name="role" value="ADMIN">
+    <input type="hidden" name="next" value="{{ url_for('dashboard') }}#section-admins">
+    <input type="email" name="email" placeholder="Add administrator Google email..." required>
+    <button type="submit" class="button primary small">＋ Add admin</button>
+  </form>
+  <div class="table-wrap">
+    <table class="responsive-table dashboard-table">
+      <thead>
+        <tr>
+          <th>Google Email</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th>Date Added</th>
+          <th>Added By</th>
+          <th>Last Login</th>
+          <th class="actions-col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in admins %}
+        <tr>
+          <td data-label="Google Email"><strong>{{ u.email }}</strong></td>
+          <td data-label="Role"><span class="role-badge role-admin">{{ u.role }}</span></td>
+          <td data-label="Status"><span class="pill {% if u.active %}issued{% else %}status-rejected{% endif %}">{{ 'Active' if u.active else 'Inactive' }}</span></td>
+          <td data-label="Date Added">{{ u.added_at[:10] if u.added_at else '—' }}</td>
+          <td data-label="Added By">{{ u.added_by or '—' }}</td>
+          <td data-label="Last Login">{{ u.last_login or 'Never' }}</td>
+          <td data-label="Actions" class="row-actions">
+            {% if u.email != current_user.email %}
+              <form method="post" action="{{ url_for('admin_toggle_status') }}" class="inline-form">
+                <input type="hidden" name="email" value="{{ u.email }}">
+                <input type="hidden" name="active" value="{{ '0' if u.active else '1' }}">
+                <input type="hidden" name="next" value="{{ url_for('dashboard') }}#section-admins">
+                <button type="submit" class="button secondary small">{{ 'Deactivate' if u.active else 'Activate' }}</button>
+              </form>
+              <form method="post" action="{{ url_for('admin_remove_user') }}" class="inline-form" onsubmit="return confirm('Remove administrator access for {{ u.email }}?');">
+                <input type="hidden" name="email" value="{{ u.email }}">
+                <input type="hidden" name="next" value="{{ url_for('dashboard') }}#section-admins">
+                <button type="submit" class="button danger small">Remove</button>
+              </form>
+            {% else %}
+              <span class="tiny muted">Current user</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="muted">No administrators found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- Section B: Employees -->
+<section class="panel" id="section-employees">
+  <div class="panel-heading">
+    <div>
+      <h2>B. Employees ({{ employees|length }})</h2>
+      <p class="tiny muted">Employee Google accounts authorized to create and edit pending invoices.</p>
+    </div>
+    <a class="button secondary small" href="{{ url_for('admin_employees') }}">Employee management page →</a>
+  </div>
+  <form method="post" action="{{ url_for('admin_add_user') }}" class="inline-add-form">
+    <input type="hidden" name="role" value="EMPLOYEE">
+    <input type="hidden" name="next" value="{{ url_for('dashboard') }}#section-employees">
+    <input type="email" name="email" placeholder="Add employee Google email..." required>
+    <button type="submit" class="button primary small">＋ Add employee</button>
+  </form>
+  <div class="table-wrap">
+    <table class="responsive-table dashboard-table">
+      <thead>
+        <tr>
+          <th>Google Email</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th>Date Added</th>
+          <th>Added By</th>
+          <th>Last Login</th>
+          <th class="actions-col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in employees %}
+        <tr>
+          <td data-label="Google Email"><strong>{{ u.email }}</strong></td>
+          <td data-label="Role"><span class="role-badge role-employee">{{ u.role }}</span></td>
+          <td data-label="Status"><span class="pill {% if u.active %}issued{% else %}status-rejected{% endif %}">{{ 'Active' if u.active else 'Inactive' }}</span></td>
+          <td data-label="Date Added">{{ u.added_at[:10] if u.added_at else '—' }}</td>
+          <td data-label="Added By">{{ u.added_by or '—' }}</td>
+          <td data-label="Last Login">{{ u.last_login or 'Never' }}</td>
+          <td data-label="Actions" class="row-actions">
+            <form method="post" action="{{ url_for('admin_toggle_status') }}" class="inline-form">
+              <input type="hidden" name="email" value="{{ u.email }}">
+              <input type="hidden" name="active" value="{{ '0' if u.active else '1' }}">
+              <input type="hidden" name="next" value="{{ url_for('dashboard') }}#section-employees">
+              <button type="submit" class="button secondary small">{{ 'Deactivate' if u.active else 'Activate' }}</button>
+            </form>
+            <form method="post" action="{{ url_for('admin_remove_user') }}" class="inline-form" onsubmit="return confirm('Remove employee access for {{ u.email }}?');">
+              <input type="hidden" name="email" value="{{ u.email }}">
+              <input type="hidden" name="next" value="{{ url_for('dashboard') }}#section-employees">
+              <button type="submit" class="button danger small">Remove</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="muted">No employees added yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- Section C: Authorized Users -->
+<section class="panel" id="section-users">
+  <div class="panel-heading">
+    <div>
+      <h2>C. Authorized Users ({{ all_users|length }})</h2>
+      <p class="tiny muted">Complete directory of all authorized Google accounts and their current status.</p>
+    </div>
+    <a class="button secondary small" href="{{ url_for('admin_users') }}">Manage all users &amp; permissions →</a>
+  </div>
+  <div class="table-wrap">
+    <table class="responsive-table dashboard-table">
+      <thead>
+        <tr>
+          <th>Google Email</th>
+          <th>Role</th>
+          <th>Account Status</th>
+          <th>Date Added</th>
+          <th>Added By</th>
+          <th>Last Login</th>
+          <th>Active</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in all_users %}
+        <tr>
+          <td data-label="Google Email"><strong>{{ u.email }}</strong></td>
+          <td data-label="Role"><span class="role-badge role-{{ u.role|lower }}">{{ u.role }}</span></td>
+          <td data-label="Account Status"><span class="pill {% if u.active %}issued{% else %}status-rejected{% endif %}">{{ 'Active' if u.active else 'Inactive' }}</span></td>
+          <td data-label="Date Added">{{ u.added_at[:10] if u.added_at else '—' }}</td>
+          <td data-label="Added By">{{ u.added_by or '—' }}</td>
+          <td data-label="Last Login">{{ u.last_login or 'Never' }}</td>
+          <td data-label="Active">{{ 'Yes' if u.active else 'No' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
 {% endblock %}

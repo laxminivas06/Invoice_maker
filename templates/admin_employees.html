@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Employee Management | AIVONTRAA{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">EMPLOYEE MANAGEMENT</p>
+    <h1>Employees</h1>
+    <p class="muted">Add, search, activate/deactivate employee Google accounts, and review login &amp; invoice creation history.</p>
+  </div>
+  <div class="actions">
+    <a class="button secondary" href="{{ url_for('admin_administrators') }}">Administrators</a>
+    <a class="button secondary" href="{{ url_for('admin_users') }}">All users</a>
+    <a class="button secondary" href="{{ url_for('dashboard') }}">← Dashboard</a>
+  </div>
+</div>
+
+<section class="panel">
+  <h2>Add employee account(s)</h2>
+  <form method="post" action="{{ url_for('admin_add_user') }}" class="stack compact-stack">
+    <input type="hidden" name="role" value="EMPLOYEE">
+    <input type="hidden" name="next" value="{{ url_for('admin_employees') }}">
+    <label>
+      Employee Google email address(es)
+      <textarea name="emails" rows="2" placeholder="employee1@gmail.com, employee2@gmail.com (separate multiple emails by comma, space, or new line)" required></textarea>
+    </label>
+    <div class="form-actions left-actions">
+      <button type="submit" class="button primary">＋ Authorize employee(s)</button>
+    </div>
+  </form>
+  <p class="help">Employees authenticate exclusively with Google. They can create invoices, view their permitted invoices, edit their own pending invoices, and track approval status. They have no delete, approval, or user management permissions.</p>
+</section>
+
+<section class="panel">
+  <div class="panel-heading">
+    <h2>Registered employees ({{ employees|length }})</h2>
+    <form method="get" action="{{ url_for('admin_employees') }}" class="search-form">
+      <input type="search" name="q" value="{{ query }}" placeholder="Search employee by email...">
+      <button type="submit" class="button secondary small">Search</button>
+      {% if query %}
+        <a href="{{ url_for('admin_employees') }}" class="button secondary small">Clear</a>
+      {% endif %}
+    </form>
+  </div>
+
+  {% if employees %}
+  <div class="employee-list">
+    {% for emp in employees %}
+    <article class="emp-card">
+      <div class="emp-card-head">
+        <div>
+          <div class="emp-title-row">
+            <strong>{{ emp.email }}</strong>
+            <span class="role-badge role-employee">{{ emp.role }}</span>
+            <span class="pill {% if emp.active %}issued{% else %}status-rejected{% endif %}">{{ 'Active' if emp.active else 'Inactive' }}</span>
+          </div>
+          <p class="tiny muted">
+            Added: {{ emp.added_at[:10] if emp.added_at else '—' }} by {{ emp.added_by or '—' }}
+            · Last login: {{ emp.last_login or 'Never' }}
+            · Invoices created: <strong>{{ emp.invoice_count }}</strong>
+          </p>
+        </div>
+        <div class="emp-actions">
+          <form method="post" action="{{ url_for('admin_change_role') }}" class="inline-form">
+            <input type="hidden" name="email" value="{{ emp.email }}">
+            <input type="hidden" name="next" value="{{ url_for('admin_employees', q=query) }}">
+            <select name="role" class="compact-select" aria-label="Change role for {{ emp.email }}">
+              {% for r in valid_roles %}
+                <option value="{{ r }}" {% if emp.role == r %}selected{% endif %}>{{ r }}</option>
+              {% endfor %}
+            </select>
+            <button type="submit" class="button secondary small">Set role</button>
+          </form>
+          <form method="post" action="{{ url_for('admin_toggle_status') }}" class="inline-form">
+            <input type="hidden" name="email" value="{{ emp.email }}">
+            <input type="hidden" name="active" value="{{ '0' if emp.active else '1' }}">
+            <input type="hidden" name="next" value="{{ url_for('admin_employees', q=query) }}">
+            <button type="submit" class="button secondary small">{{ 'Deactivate' if emp.active else 'Activate' }}</button>
+          </form>
+          <form method="post" action="{{ url_for('admin_remove_user') }}" class="inline-form" onsubmit="return confirm('Remove employee authorization for {{ emp.email }}?');">
+            <input type="hidden" name="email" value="{{ emp.email }}">
+            <input type="hidden" name="next" value="{{ url_for('admin_employees', q=query) }}">
+            <button type="submit" class="button danger small">Remove</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="emp-histories">
+        <details class="history-details">
+          <summary>Login history ({{ (emp.login_history or [])|length }})</summary>
+          {% if emp.login_history %}
+            <ul class="history-list">
+              {% for lh in emp.login_history[:15] %}
+                <li>{{ lh.timestamp }} · {{ lh.provider }}{% if lh.ip_address %} ({{ lh.ip_address }}){% endif %}</li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="tiny muted">No logins recorded yet.</p>
+          {% endif %}
+        </details>
+
+        <details class="history-details">
+          <summary>Invoice creation history ({{ emp.invoice_count }})</summary>
+          {% if emp.invoices %}
+            <ul class="history-list">
+              {% for inv in emp.invoices[:20] %}
+                <li>
+                  <a class="text-link" href="{{ url_for('view_invoice', invoice_id=inv.id) }}">{{ inv.number }}</a>
+                  — {{ inv.customer.name }} · {{ inv.grand_total|currency(inv.currency) }}
+                  · <span class="pill status-{{ (inv.approval_status or 'Approved')|lower }}">{{ inv.approval_status or 'Approved' }}</span>
+                  {% if inv.deleted %}<span class="pill status-rejected">Trashed</span>{% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="tiny muted">No invoices created by this employee yet.</p>
+          {% endif %}
+        </details>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty">
+    <h3>No employees found</h3>
+    <p>{% if query %}No employees matched "{{ query }}".{% else %}Add an employee Google email above to get started.{% endif %}</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

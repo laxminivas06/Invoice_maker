@@ -1,6 +1,7 @@
 # Environment / secrets
 .env
 .env.local
+config.py
 
 # Python
 __pycache__/
@@ -12,6 +13,9 @@ env/
 
 # Runtime data (contains admin hash, invoices, bank details, customer exports, uploaded QR/signatures)
 data/users.json
+data/authorized_users.json
+data/activity_logs.json
+data/rbac_meta.json
 data/invoices.json
 data/customers.json
 data/settings.json

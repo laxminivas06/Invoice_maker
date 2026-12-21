@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Activity Logs | AIVONTRAA{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">SECURITY &amp; AUDIT</p>
+    <h1>Activity logs</h1>
+    <p class="muted">Complete audit trail of logins, permission changes, admin/employee management, and invoice actions.</p>
+  </div>
+  <a class="button secondary" href="{{ url_for('dashboard') }}">← Dashboard</a>
+</div>
+
+<section class="panel">
+  <form method="get" action="{{ url_for('admin_logs') }}" class="inline-add-form wrap-form">
+    <select name="action" class="compact-select" aria-label="Filter by action">
+      <option value="">All actions</option>
+      {% for act in known_actions %}
+        <option value="{{ act }}" {% if action_filter == act %}selected{% endif %}>{{ act }}</option>
+      {% endfor %}
+    </select>
+    <input type="search" name="q" value="{{ query }}" placeholder="Search email, target, or details...">
+    <button type="submit" class="button secondary">Filter</button>
+    {% if action_filter or query %}
+      <a class="button secondary" href="{{ url_for('admin_logs') }}">Clear</a>
+    {% endif %}
+  </form>
+
+  {% if logs %}
+  <div class="table-wrap">
+    <table class="responsive-table dashboard-table">
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>Action</th>
+          <th>Actor</th>
+          <th>Role</th>
+          <th>Target</th>
+          <th>Details</th>
+          <th>IP</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in logs %}
+        <tr>
+          <td data-label="Timestamp" class="nowrap">{{ entry.timestamp }}</td>
+          <td data-label="Action"><span class="pill status-pending">{{ entry.action }}</span></td>
+          <td data-label="Actor">{{ entry.actor_email }}</td>
+          <td data-label="Role"><span class="tiny muted">{{ entry.actor_role }}</span></td>
+          <td data-label="Target">{{ entry.target_email or '—' }}</td>
+          <td data-label="Details">{{ entry.details }}</td>
+          <td data-label="IP" class="tiny muted">{{ entry.ip_address or '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty">
+    <h3>No log entries</h3>
+    <p>No activity records match the current filter.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

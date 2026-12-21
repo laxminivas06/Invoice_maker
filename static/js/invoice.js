@@ -82,7 +82,11 @@
     document.getElementById(id).addEventListener("change", calculate)
   );
 
-  addRow();
+  if (Array.isArray(window.AIV_EDIT_ITEMS) && window.AIV_EDIT_ITEMS.length) {
+    window.AIV_EDIT_ITEMS.forEach((item) => addRow(item));
+  } else {
+    addRow();
+  }
 
   document.getElementById("invoice-form").addEventListener("submit", async (e) => {
     e.preventDefault();

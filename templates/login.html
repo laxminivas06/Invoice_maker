@@ -1,4 +1,77 @@
-{% extends "base.html" %}{% block title %}Admin login | AIVONTRAA{% endblock %}
-{% block content %}<section class="login-card"><div class="login-mark">A</div><p class="eyebrow">AIVONTRAA AUTOMATION</p><h1>Invoice Studio</h1><p class="muted">Sign in to manage and generate invoices.</p>
-<form method="post" class="stack"><label>Username<input name="username" autocomplete="username" required autofocus></label><label>Password<input name="password" type="password" autocomplete="current-password" required></label><button class="primary full">Sign in</button></form>
-<p class="tiny muted">Admin access only. Credentials are configured by the server administrator.</p></section>{% endblock %}
+{% extends "base.html" %}
+{% block title %}Sign in | AIVONTRAA{% endblock %}
+{% block content %}
+<section class="login-card">
+  <div class="login-mark">A</div>
+  <p class="eyebrow">AIVONTRAA AUTOMATION</p>
+  <h1>Invoice Studio</h1>
+  <p class="muted">Sign in with your authorized Google account to access the workspace.</p>
+
+  <div class="google-auth-box">
+    {% if google_client_id %}
+      <div id="g_id_onload"
+           data-client_id="{{ google_client_id }}"
+           data-context="signin"
+           data-ux_mode="popup"
+           data-callback="handleGoogleCredential"
+           data-auto_prompt="false">
+      </div>
+      <div class="g_id_signin"
+           data-type="standard"
+           data-shape="rectangular"
+           data-theme="outline"
+           data-text="signin_with"
+           data-size="large"
+           data-logo_alignment="left"
+           data-width="320">
+      </div>
+      <p class="help error-text" id="google-auth-error" hidden></p>
+    {% else %}
+      <div class="flash notice">
+        Google Sign-In is not configured yet. Set <code>GOOGLE_CLIENT_ID</code> in your server environment to enable Google authentication for administrators and employees.
+      </div>
+    {% endif %}
+    <p class="tiny muted">Employees and authorized users authenticate exclusively with Google.</p>
+  </div>
+
+  {% if local_login_enabled %}
+  <details class="local-login-details" {% if not google_client_id %}open{% endif %}>
+    <summary>Administrator password sign-in (break-glass)</summary>
+    <form method="post" class="stack compact-stack">
+      <label>Username<input name="username" autocomplete="username" required></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="button secondary full" type="submit">Sign in with password</button>
+    </form>
+  </details>
+  {% endif %}
+</section>
+{% endblock %}
+{% block scripts %}
+{% if google_client_id %}
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+async function handleGoogleCredential(response) {
+  const errEl = document.getElementById("google-auth-error");
+  if (errEl) { errEl.hidden = true; errEl.textContent = ""; }
+  const params = new URLSearchParams(window.location.search);
+  try {
+    const res = await fetch("{{ url_for('auth_google') }}", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ credential: response.credential, next: params.get("next") || "" })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      throw new Error(data.error || "Google sign-in was rejected.");
+    }
+    window.location.href = data.redirect || "{{ url_for('dashboard') }}";
+  } catch (err) {
+    if (errEl) {
+      errEl.textContent = err.message;
+      errEl.hidden = false;
+    }
+  }
+}
+</script>
+{% endif %}
+{% endblock %}

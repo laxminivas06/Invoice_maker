@@ -6,14 +6,18 @@
 <title>{% block title %}AIVONTRAA INVOICE{% endblock %}</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
-<body class="{% if session.get('username') %}has-sidebar{% else %}auth-body{% endif %}">
-{% if session.get('username') %}
+<body class="{% if current_user %}has-sidebar{% else %}auth-body{% endif %}">
+{% if current_user %}
 <div class="mobile-bar">
   <button type="button" class="menu-toggle" id="menu-toggle" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="false">
     <span></span><span></span><span></span>
   </button>
   <a class="brand brand-compact" href="{{ url_for('dashboard') }}">AIVONTRAA <small>INVOICE STUDIO</small></a>
-  <a class="button primary small mobile-cta" href="{{ url_for('new_invoice') }}">＋ New</a>
+  {% if has_permission(current_user, 'can_create_invoice') %}
+    <a class="button primary small mobile-cta" href="{{ url_for('new_invoice') }}">＋ New</a>
+  {% else %}
+    <span></span>
+  {% endif %}
 </div>
 <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
 <aside class="sidebar" id="sidebar" aria-label="Main navigation">
@@ -25,22 +29,48 @@
     <a href="{{ url_for('dashboard') }}" class="{% if request.endpoint == 'dashboard' %}active{% endif %}">
       <span class="nav-ico" aria-hidden="true">▤</span><span>Dashboard</span>
     </a>
+    {% if has_permission(current_user, 'can_create_invoice') %}
     <a href="{{ url_for('new_invoice') }}" class="{% if request.endpoint == 'new_invoice' %}active{% endif %}">
       <span class="nav-ico" aria-hidden="true">＋</span><span>New invoice</span>
+    </a>
+    {% endif %}
+    {% if current_user.role == 'ADMIN' %}
+    <div class="nav-section-label">Access &amp; Admin</div>
+    <a href="{{ url_for('admin_administrators') }}" class="{% if request.endpoint == 'admin_administrators' %}active{% endif %}">
+      <span class="nav-ico" aria-hidden="true">🛡</span><span>Administrators</span>
+    </a>
+    <a href="{{ url_for('admin_employees') }}" class="{% if request.endpoint == 'admin_employees' %}active{% endif %}">
+      <span class="nav-ico" aria-hidden="true">👥</span><span>Employees</span>
+    </a>
+    <a href="{{ url_for('admin_users') }}" class="{% if request.endpoint == 'admin_users' %}active{% endif %}">
+      <span class="nav-ico" aria-hidden="true">🔑</span><span>Authorized users</span>
+    </a>
+    <a href="{{ url_for('admin_logs') }}" class="{% if request.endpoint == 'admin_logs' %}active{% endif %}">
+      <span class="nav-ico" aria-hidden="true">📋</span><span>Activity logs</span>
     </a>
     <a href="{{ url_for('admin_settings') }}" class="{% if request.endpoint == 'admin_settings' %}active{% endif %}">
       <span class="nav-ico" aria-hidden="true">⚙</span><span>Admin settings</span>
     </a>
+    {% endif %}
   </nav>
   <div class="sidebar-foot">
-    <div class="sidebar-user">Signed in as <strong>{{ session.get('username') }}</strong></div>
+    <div class="sidebar-user">
+      <div class="sidebar-role-row">
+        <span class="role-badge role-{{ current_user.role|lower }}">{{ current_user.role }}</span>
+        <span class="tiny muted">{{ current_user.auth_provider|upper }}</span>
+      </div>
+      <strong>{{ current_user.display_name or current_user.email }}</strong>
+      {% if current_user.display_name and current_user.display_name != current_user.email %}
+        <span class="tiny muted">{{ current_user.email }}</span>
+      {% endif %}
+    </div>
     <form method="post" action="{{ url_for('logout') }}">
       <button class="nav-logout" type="submit">Logout</button>
     </form>
   </div>
 </aside>
 {% endif %}
-<main class="{% if session.get('username') %}shell{% else %}auth-shell{% endif %}">
+<main class="{% if current_user %}shell{% else %}auth-shell{% endif %}">
   {% with messages = get_flashed_messages(with_categories=true) %}
     {% for category, message in messages %}
       <div class="flash {{ category }}" role="status">{{ message }}</div>
@@ -50,7 +80,7 @@
 </main>
 <script>window.AIV_CURRENCIES = {{ currencies|tojson }};</script>
 <script src="{{ url_for('static', filename='js/currency.js') }}"></script>
-{% if session.get('username') %}
+{% if current_user %}
 <script>
 (function(){
   const sidebar = document.getElementById("sidebar");

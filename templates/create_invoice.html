@@ -1,13 +1,21 @@
 {% extends "base.html" %}
-{% block title %}Create INVOICE | AIVONTRAA{% endblock %}
+{% set is_edit = edit_invoice is not none %}
+{% set cur_code = edit_invoice.currency if is_edit else cfg.currency %}
+{% block title %}{{ 'Edit INVOICE ' + edit_invoice.number if is_edit else 'Create INVOICE' }} | AIVONTRAA{% endblock %}
 {% block content %}
 <div class="page-heading">
   <div>
-    <p class="eyebrow">NEW DOCUMENT</p>
-    <h1>Create invoice</h1>
-    <p class="muted">Enter customer and line-item details. Totals are calculated automatically.</p>
+    <p class="eyebrow">{{ 'EDIT DOCUMENT' if is_edit else 'NEW DOCUMENT' }}</p>
+    <h1>{{ 'Edit invoice ' + edit_invoice.number if is_edit else 'Create invoice' }}</h1>
+    <p class="muted">
+      {% if is_edit %}
+        Update customer and line-item details. Totals recalculate automatically.
+      {% else %}
+        Enter customer and line-item details.{% if current_user.role != 'ADMIN' %} New invoices are submitted as Pending for administrator approval.{% endif %}
+      {% endif %}
+    </p>
   </div>
-  <a class="button secondary" href="{{ url_for('dashboard') }}">← Dashboard</a>
+  <a class="button secondary" href="{{ url_for('view_invoice', invoice_id=edit_invoice.id) if is_edit else url_for('dashboard') }}">← Back</a>
 </div>
 
 <form id="invoice-form">
@@ -18,25 +26,25 @@
         <label>
           Invoice type (internal)
           <select id="invoice_type">
-            <option value="Tax Invoice">Tax Invoice</option>
-            <option value="Basic Invoice">Basic Invoice</option>
-            <option value="Proforma Invoice">Proforma Invoice</option>
-            <option value="Commercial Invoice">Commercial Invoice</option>
+            {% set sel_type = edit_invoice.invoice_type if is_edit else 'Tax Invoice' %}
+            {% for t in ['Tax Invoice', 'Basic Invoice', 'Proforma Invoice', 'Commercial Invoice'] %}
+              <option value="{{ t }}" {% if sel_type == t %}selected{% endif %}>{{ t }}</option>
+            {% endfor %}
           </select>
           <small class="field-hint">Used internally. Document heading always displays as INVOICE.</small>
         </label>
         <label>
           Invoice date
-          <input id="invoice_date" type="date" value="{{ today }}" required>
+          <input id="invoice_date" type="date" value="{{ edit_invoice.invoice_date if is_edit else today }}" required>
         </label>
         <label>
           Due date
-          <input id="due_date" type="date">
+          <input id="due_date" type="date" value="{{ edit_invoice.due_date if is_edit else '' }}">
         </label>
         <div class="field-group">
           <span class="field-label">Currency</span>
           <div class="currency-picker" data-currency-picker>
-            <input type="hidden" id="currency" name="currency" value="{{ cfg.currency }}">
+            <input type="hidden" id="currency" name="currency" value="{{ cur_code }}">
             <button type="button" class="cp-trigger" aria-haspopup="listbox" aria-expanded="false"></button>
             <div class="cp-panel" hidden>
               <input type="search" class="cp-search" placeholder="Search currency, code, or country…" aria-label="Search currencies" autocomplete="off">
@@ -49,35 +57,37 @@
 
       <h2 class="section-gap">Bill to</h2>
       <div class="fields two">
-        <label class="span-two">Customer / company name<input id="customer_name" required placeholder="Customer name"></label>
-        <label>Contact number<input id="customer_phone" placeholder="+91 ..."></label>
-        <label>Email<input id="customer_email" type="email" placeholder="name@example.com"></label>
-        <label class="span-two">Billing address<textarea id="customer_address" rows="2" placeholder="Full billing address"></textarea></label>
-        <label>Customer GSTIN (optional)<input id="customer_gstin" placeholder="15-character GSTIN"></label>
-        <label>Customer state<input id="customer_state" placeholder="State"></label>
-        <label>Customer state code<input id="customer_state_code" placeholder="e.g. 36"></label>
+        <label class="span-two">Customer / company name<input id="customer_name" required placeholder="Customer name" value="{{ edit_invoice.customer.name if is_edit else '' }}"></label>
+        <label>Contact number<input id="customer_phone" placeholder="+91 ..." value="{{ edit_invoice.customer.phone if is_edit else '' }}"></label>
+        <label>Email<input id="customer_email" type="email" placeholder="name@example.com" value="{{ edit_invoice.customer.email if is_edit else '' }}"></label>
+        <label class="span-two">Billing address<textarea id="customer_address" rows="2" placeholder="Full billing address">{{ edit_invoice.customer.address if is_edit else '' }}</textarea></label>
+        <label>Customer GSTIN (optional)<input id="customer_gstin" placeholder="15-character GSTIN" value="{{ edit_invoice.customer.gstin if is_edit else '' }}"></label>
+        <label>Customer state<input id="customer_state" placeholder="State" value="{{ edit_invoice.customer.state if is_edit else '' }}"></label>
+        <label>Customer state code<input id="customer_state_code" placeholder="e.g. 36" value="{{ edit_invoice.customer.state_code if is_edit else '' }}"></label>
       </div>
     </section>
 
     <section class="panel form-panel">
       <div class="panel-heading">
         <h2>Tax configuration</h2>
-        <label class="switch-label"><input id="gst_enabled" type="checkbox" {% if cfg.gst_enabled %}checked{% endif %}> Enable GST</label>
+        <label class="switch-label"><input id="gst_enabled" type="checkbox" {% if (edit_invoice.gst_enabled if is_edit else cfg.gst_enabled) %}checked{% endif %}> Enable GST</label>
       </div>
       <div id="gst-fields" class="fields two">
         <label>
           GST rate
+          {% set sel_rate = (edit_invoice.gst_rate|int if is_edit else cfg.default_tax_rate|int) %}
           <select id="gst_rate">
             {% for n in [0,5,12,18,28] %}
-              <option value="{{ n }}" {% if n==cfg.default_tax_rate|int %}selected{% endif %}>{{ n }}%</option>
+              <option value="{{ n }}" {% if n == sel_rate %}selected{% endif %}>{{ n }}%</option>
             {% endfor %}
           </select>
         </label>
         <label>
           Tax treatment
+          {% set sel_mode = edit_invoice.tax_mode if is_edit else cfg.tax_mode %}
           <select id="tax_mode">
-            <option value="intra" {% if cfg.tax_mode=='intra' %}selected{% endif %}>CGST + SGST (intra-state)</option>
-            <option value="inter" {% if cfg.tax_mode=='inter' %}selected{% endif %}>IGST (inter-state)</option>
+            <option value="intra" {% if sel_mode == 'intra' %}selected{% endif %}>CGST + SGST (intra-state)</option>
+            <option value="inter" {% if sel_mode == 'inter' %}selected{% endif %}>IGST (inter-state)</option>
           </select>
         </label>
       </div>
@@ -107,21 +117,26 @@
       </table>
     </div>
     <div class="totals-box">
-      <div><span>Subtotal</span><strong id="subtotal">{{ 0|currency(cfg.currency) }}</strong></div>
-      <div><span>Discount</span><strong id="discount-total">{{ 0|currency(cfg.currency) }}</strong></div>
-      <div><span>Taxable value</span><strong id="taxable-total">{{ 0|currency(cfg.currency) }}</strong></div>
-      <div id="cgst-row"><span>CGST</span><strong id="cgst">{{ 0|currency(cfg.currency) }}</strong></div>
-      <div id="sgst-row"><span>SGST</span><strong id="sgst">{{ 0|currency(cfg.currency) }}</strong></div>
-      <div id="igst-row"><span>IGST</span><strong id="igst">{{ 0|currency(cfg.currency) }}</strong></div>
-      <div class="grand"><span>Total amount</span><strong id="grand-total">{{ 0|currency(cfg.currency) }}</strong></div>
+      <div><span>Subtotal</span><strong id="subtotal">{{ 0|currency(cur_code) }}</strong></div>
+      <div><span>Discount</span><strong id="discount-total">{{ 0|currency(cur_code) }}</strong></div>
+      <div><span>Taxable value</span><strong id="taxable-total">{{ 0|currency(cur_code) }}</strong></div>
+      <div id="cgst-row"><span>CGST</span><strong id="cgst">{{ 0|currency(cur_code) }}</strong></div>
+      <div id="sgst-row"><span>SGST</span><strong id="sgst">{{ 0|currency(cur_code) }}</strong></div>
+      <div id="igst-row"><span>IGST</span><strong id="igst">{{ 0|currency(cur_code) }}</strong></div>
+      <div class="grand"><span>Total amount</span><strong id="grand-total">{{ 0|currency(cur_code) }}</strong></div>
     </div>
-    <label class="notes-label">Notes / additional description<textarea id="notes" rows="2" placeholder="Optional note for this invoice"></textarea></label>
+    <label class="notes-label">Notes / additional description<textarea id="notes" rows="2" placeholder="Optional note for this invoice">{{ edit_invoice.notes if is_edit else '' }}</textarea></label>
     <div class="form-actions">
-      <a class="button secondary" href="{{ url_for('dashboard') }}">Cancel</a>
-      <button class="button primary" type="submit" id="save-invoice">Save invoice &amp; preview</button>
+      <a class="button secondary" href="{{ url_for('view_invoice', invoice_id=edit_invoice.id) if is_edit else url_for('dashboard') }}">Cancel</a>
+      <button class="button primary" type="submit" id="save-invoice">{{ 'Update invoice & preview' if is_edit else 'Save invoice & preview' }}</button>
     </div>
     <p class="help" id="form-message"></p>
   </section>
 </form>
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='js/invoice.js') }}"></script>{% endblock %}
+{% block scripts %}
+{% if is_edit %}
+<script>window.AIV_EDIT_ITEMS = {{ edit_invoice["items"]|tojson }};</script>
+{% endif %}
+<script src="{{ url_for('static', filename='js/invoice.js') }}"></script>
+{% endblock %}

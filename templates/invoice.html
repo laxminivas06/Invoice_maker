@@ -5,17 +5,55 @@
   <div>
     <p class="eyebrow">INVOICE</p>
     <h1>{{ inv.number }}</h1>
-    <p class="muted">{{ inv.customer.name }} · {{ inv.invoice_date }} · {{ inv.grand_total|currency(inv.currency) }}</p>
+    <p class="muted">
+      {{ inv.customer.name }} · {{ inv.invoice_date }} · {{ inv.grand_total|currency(inv.currency) }}
+      <span class="pill status-{{ (inv.approval_status or 'Approved')|lower }}">{{ inv.approval_status or 'Approved' }}</span>
+    </p>
+    {% if current_user.role == 'ADMIN' or inv.reviewed_by %}
+      <p class="tiny muted">
+        Created by: <strong>{{ inv.created_by }}</strong>
+        {% if inv.reviewed_by %} · Reviewed by: <strong>{{ inv.reviewed_by }}</strong> ({{ inv.reviewed_at or '' }}){% endif %}
+        {% if inv.review_note %} · Note: {{ inv.review_note }}{% endif %}
+      </p>
+    {% endif %}
   </div>
   <div class="actions">
     <a class="button secondary" href="{{ url_for('dashboard') }}">Dashboard</a>
-    <a class="button secondary" href="{{ url_for('download_png',invoice_id=inv.id) }}">Download PNG</a>
-    <a class="button primary" href="{{ url_for('download_pdf',invoice_id=inv.id) }}">Download PDF</a>
-    <form method="post" action="{{ url_for('delete_invoice', invoice_id=inv.id) }}" class="inline-form" onsubmit="return confirm('Permanently delete invoice {{ inv.number }}? This will remove the invoice record and all exported PDF/PNG files.');">
-      <button type="submit" class="button danger">Delete</button>
-    </form>
+    {% if can_edit_invoice(current_user, inv) %}
+      <a class="button secondary" href="{{ url_for('edit_invoice', invoice_id=inv.id) }}">Edit</a>
+    {% endif %}
+    {% if can_download_invoice(current_user, inv) %}
+      <a class="button secondary" href="{{ url_for('download_png', invoice_id=inv.id) }}" download>Download PNG</a>
+      <a class="button primary" href="{{ url_for('download_pdf', invoice_id=inv.id) }}" download>Download PDF</a>
+    {% endif %}
+    {% if current_user.role == 'ADMIN' %}
+      {% if inv.deleted %}
+        <form method="post" action="{{ url_for('restore_invoice', invoice_id=inv.id) }}" class="inline-form">
+          <button type="submit" class="button success">Restore</button>
+        </form>
+      {% else %}
+        <form method="post" action="{{ url_for('delete_invoice', invoice_id=inv.id) }}" class="inline-form">
+          <input type="hidden" name="mode" value="trash">
+          <button type="submit" class="button secondary">Move to Trash</button>
+        </form>
+      {% endif %}
+      <form method="post" action="{{ url_for('delete_invoice', invoice_id=inv.id) }}" class="inline-form" onsubmit="return confirm('Permanently delete invoice {{ inv.number }}? This will remove the invoice record and all exported PDF/PNG files.');">
+        <input type="hidden" name="mode" value="permanent">
+        <button type="submit" class="button danger">Delete</button>
+      </form>
+    {% endif %}
   </div>
 </div>
+
+{% if current_user.role == 'ADMIN' and not inv.deleted %}
+<div class="panel review-bar">
+  <form method="post" action="{{ url_for('approve_invoice', invoice_id=inv.id) }}" class="review-form">
+    <input name="review_note" placeholder="Optional approval / rejection note..." value="{{ inv.review_note or '' }}">
+    <button type="submit" class="button success small">✓ Approve</button>
+    <button type="submit" class="button danger small" formaction="{{ url_for('reject_invoice', invoice_id=inv.id) }}">✕ Reject</button>
+  </form>
+</div>
+{% endif %}
 
 <div class="preview-toolbar" aria-label="Invoice preview zoom controls">
   <span class="muted tiny">A4 Preview</span>
