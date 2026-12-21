@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}Create INVOICE | AIVONTRAA{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">NEW DOCUMENT</p>
+    <h1>Create invoice</h1>
+    <p class="muted">Enter customer and line-item details. Totals are calculated automatically.</p>
+  </div>
+  <a class="button secondary" href="{{ url_for('dashboard') }}">← Dashboard</a>
+</div>
+
+<form id="invoice-form">
+  <div class="form-grid">
+    <section class="panel form-panel">
+      <h2>Invoice details</h2>
+      <div class="fields two">
+        <label>
+          Invoice type (internal)
+          <select id="invoice_type">
+            <option value="Tax Invoice">Tax Invoice</option>
+            <option value="Basic Invoice">Basic Invoice</option>
+            <option value="Proforma Invoice">Proforma Invoice</option>
+            <option value="Commercial Invoice">Commercial Invoice</option>
+          </select>
+          <small class="field-hint">Used internally. Document heading always displays as INVOICE.</small>
+        </label>
+        <label>
+          Invoice date
+          <input id="invoice_date" type="date" value="{{ today }}" required>
+        </label>
+        <label>
+          Due date
+          <input id="due_date" type="date">
+        </label>
+        <div class="field-group">
+          <span class="field-label">Currency</span>
+          <div class="currency-picker" data-currency-picker>
+            <input type="hidden" id="currency" name="currency" value="{{ cfg.currency }}">
+            <button type="button" class="cp-trigger" aria-haspopup="listbox" aria-expanded="false"></button>
+            <div class="cp-panel" hidden>
+              <input type="search" class="cp-search" placeholder="Search currency, code, or country…" aria-label="Search currencies" autocomplete="off">
+              <ul class="cp-list" role="listbox" aria-label="Supported currencies"></ul>
+            </div>
+          </div>
+          <small class="field-hint">Changing currency updates formatting only (no amount conversion).</small>
+        </div>
+      </div>
+
+      <h2 class="section-gap">Bill to</h2>
+      <div class="fields two">
+        <label class="span-two">Customer / company name<input id="customer_name" required placeholder="Customer name"></label>
+        <label>Contact number<input id="customer_phone" placeholder="+91 ..."></label>
+        <label>Email<input id="customer_email" type="email" placeholder="name@example.com"></label>
+        <label class="span-two">Billing address<textarea id="customer_address" rows="2" placeholder="Full billing address"></textarea></label>
+        <label>Customer GSTIN (optional)<input id="customer_gstin" placeholder="15-character GSTIN"></label>
+        <label>Customer state<input id="customer_state" placeholder="State"></label>
+        <label>Customer state code<input id="customer_state_code" placeholder="e.g. 36"></label>
+      </div>
+    </section>
+
+    <section class="panel form-panel">
+      <div class="panel-heading">
+        <h2>Tax configuration</h2>
+        <label class="switch-label"><input id="gst_enabled" type="checkbox" {% if cfg.gst_enabled %}checked{% endif %}> Enable GST</label>
+      </div>
+      <div id="gst-fields" class="fields two">
+        <label>
+          GST rate
+          <select id="gst_rate">
+            {% for n in [0,5,12,18,28] %}
+              <option value="{{ n }}" {% if n==cfg.default_tax_rate|int %}selected{% endif %}>{{ n }}%</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>
+          Tax treatment
+          <select id="tax_mode">
+            <option value="intra" {% if cfg.tax_mode=='intra' %}selected{% endif %}>CGST + SGST (intra-state)</option>
+            <option value="inter" {% if cfg.tax_mode=='inter' %}selected{% endif %}>IGST (inter-state)</option>
+          </select>
+        </label>
+      </div>
+      <p class="help">GST is calculated on the net taxable value after item discounts. Confirm the correct tax rate and place of supply before issuing.</p>
+    </section>
+  </div>
+
+  <section class="panel items-panel">
+    <div class="panel-heading">
+      <h2>Products and services</h2>
+      <button type="button" class="button secondary small" id="add-row">＋ Add item</button>
+    </div>
+    <div class="table-wrap items-table-wrap">
+      <table class="items-table">
+        <thead>
+          <tr>
+            <th>Description</th>
+            <th>HSN / SAC</th>
+            <th>Qty</th>
+            <th>Unit price</th>
+            <th>Discount %</th>
+            <th>Line total</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="item-rows"></tbody>
+      </table>
+    </div>
+    <div class="totals-box">
+      <div><span>Subtotal</span><strong id="subtotal">{{ 0|currency(cfg.currency) }}</strong></div>
+      <div><span>Discount</span><strong id="discount-total">{{ 0|currency(cfg.currency) }}</strong></div>
+      <div><span>Taxable value</span><strong id="taxable-total">{{ 0|currency(cfg.currency) }}</strong></div>
+      <div id="cgst-row"><span>CGST</span><strong id="cgst">{{ 0|currency(cfg.currency) }}</strong></div>
+      <div id="sgst-row"><span>SGST</span><strong id="sgst">{{ 0|currency(cfg.currency) }}</strong></div>
+      <div id="igst-row"><span>IGST</span><strong id="igst">{{ 0|currency(cfg.currency) }}</strong></div>
+      <div class="grand"><span>Total amount</span><strong id="grand-total">{{ 0|currency(cfg.currency) }}</strong></div>
+    </div>
+    <label class="notes-label">Notes / additional description<textarea id="notes" rows="2" placeholder="Optional note for this invoice"></textarea></label>
+    <div class="form-actions">
+      <a class="button secondary" href="{{ url_for('dashboard') }}">Cancel</a>
+      <button class="button primary" type="submit" id="save-invoice">Save invoice &amp; preview</button>
+    </div>
+    <p class="help" id="form-message"></p>
+  </section>
+</form>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/invoice.js') }}"></script>{% endblock %}

@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}INVOICE {{ inv.number }} | AIVONTRAA{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">INVOICE</p>
+    <h1>{{ inv.number }}</h1>
+    <p class="muted">{{ inv.customer.name }} · {{ inv.invoice_date }} · {{ inv.grand_total|currency(inv.currency) }}</p>
+  </div>
+  <div class="actions">
+    <a class="button secondary" href="{{ url_for('dashboard') }}">Dashboard</a>
+    <a class="button secondary" href="{{ url_for('download_png',invoice_id=inv.id) }}">Download PNG</a>
+    <a class="button primary" href="{{ url_for('download_pdf',invoice_id=inv.id) }}">Download PDF</a>
+    <form method="post" action="{{ url_for('delete_invoice', invoice_id=inv.id) }}" class="inline-form" onsubmit="return confirm('Permanently delete invoice {{ inv.number }}? This will remove the invoice record and all exported PDF/PNG files.');">
+      <button type="submit" class="button danger">Delete</button>
+    </form>
+  </div>
+</div>
+
+<div class="preview-toolbar" aria-label="Invoice preview zoom controls">
+  <span class="muted tiny">A4 Preview</span>
+  <div class="zoom-controls">
+    <button type="button" class="button secondary small" id="zoom-out" aria-label="Zoom out">−</button>
+    <button type="button" class="button secondary small" id="zoom-fit">Fit</button>
+    <button type="button" class="button secondary small" id="zoom-reset">100%</button>
+    <button type="button" class="button secondary small" id="zoom-in" aria-label="Zoom in">+</button>
+    <span class="zoom-readout" id="zoom-readout">100%</span>
+  </div>
+</div>
+
+<div class="document-wrap" id="document-wrap">
+  <div class="preview-stage" id="preview-stage">
+    {% include "invoice_body.html" %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function(){
+  const wrap = document.getElementById("document-wrap");
+  const stage = document.getElementById("preview-stage");
+  const page = stage ? stage.querySelector(".invoice-page") : null;
+  const readout = document.getElementById("zoom-readout");
+  if (!wrap || !stage || !page) return;
+  let scale = 1;
+  let autoFit = true;
+
+  function applyScale(nextScale){
+    scale = Math.max(0.3, Math.min(1.5, nextScale));
+    const naturalW = page.offsetWidth;
+    const naturalH = page.offsetHeight;
+    page.style.transformOrigin = "top left";
+    page.style.transform = `scale(${scale})`;
+    stage.style.width = `${Math.ceil(naturalW * scale)}px`;
+    stage.style.height = `${Math.ceil(naturalH * scale)}px`;
+    if (readout) readout.textContent = `${Math.round(scale * 100)}%`;
+  }
+
+  function fitToContainer(){
+    const available = wrap.clientWidth - 24;
+    const naturalW = page.offsetWidth || 794;
+    applyScale(available < naturalW ? available / naturalW : 1);
+  }
+
+  document.getElementById("zoom-fit")?.addEventListener("click", () => { autoFit = true; fitToContainer(); });
+  document.getElementById("zoom-reset")?.addEventListener("click", () => { autoFit = false; applyScale(1); });
+  document.getElementById("zoom-out")?.addEventListener("click", () => { autoFit = false; applyScale(scale - 0.1); });
+  document.getElementById("zoom-in")?.addEventListener("click", () => { autoFit = false; applyScale(scale + 0.1); });
+
+  window.addEventListener("resize", () => { if (autoFit) fitToContainer(); });
+  fitToContainer();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+@page{size:A4;margin:0}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:#171717;font-family:"Segoe UI",Arial,"Noto Sans","Noto Sans Arabic","Helvetica Neue",sans-serif}
+.invoice-page{width:210mm;min-height:297mm;padding:12mm 12mm 38mm;position:relative;overflow:hidden;background:#fff}
+.inv-top{display:flex;justify-content:space-between;align-items:center;gap:8mm;border-bottom:2px solid #1b2d91;padding-bottom:7mm}
+.brand-area{display:flex;align-items:center;gap:10px}
+.brand-area img{max-width:65mm;max-height:24mm;object-fit:contain}
+.brand-word{font-size:25px;color:#1b2d91;letter-spacing:2px;font-weight:500}
+.brand-sub{font-size:10px;letter-spacing:4px;color:#1b2d91}
+.inv-title{font-size:34px;color:#1b2d91;font-weight:700;letter-spacing:2px;text-align:right;white-space:nowrap}
+.meta{display:flex;justify-content:space-between;gap:10mm;padding:8mm 2mm 6mm}
+.meta-left{flex:1;min-width:0;overflow-wrap:anywhere}
+.meta h3{color:#1b2d91;margin:0 0 4px;font-size:15px}
+.meta p{margin:3px 0;font-size:11px;white-space:pre-line;line-height:1.45}
+.meta-right{min-width:65mm;max-width:80mm;overflow-wrap:anywhere}
+.meta-right p{font-size:12px;margin:6px 0}
+.meta-right b{color:#1b2d91}
+.pill-head{background:#1b2d91;color:#fff;border-radius:20px;padding:4mm 5mm;display:grid;grid-template-columns:2.2fr .55fr 1fr 1fr;gap:3mm;font-weight:bold;font-size:11px}
+.pill-head span:nth-child(n+2){text-align:right}
+.items{width:100%;border-collapse:collapse;margin-top:2mm;font-size:10.5px;table-layout:fixed}
+.items td{padding:4mm 3mm;border-bottom:1px solid #e5e7eb;vertical-align:top;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.items td:nth-child(1){width:46%}
+.items td:nth-child(2){width:12%;text-align:right;white-space:nowrap}
+.items td:nth-child(3){width:21%;text-align:right;white-space:nowrap}
+.items td:nth-child(4){width:21%;text-align:right;white-space:nowrap}
+.totals{width:min(86mm,54%);margin:10mm 0 8mm auto;border-top:2px solid #1b2d91;padding-top:4mm;font-size:11px;font-variant-numeric:tabular-nums}
+.totals div{display:flex;justify-content:space-between;gap:6mm;padding:2mm 4mm}
+.totals div span:last-child{white-space:nowrap;text-align:right}
+.totals .total{background:#1b2d91;color:#fff;border-radius:24px;padding:4mm 6mm;margin-top:3mm;font-size:13px;font-weight:bold}
+.bottom{display:flex;gap:8mm;margin-top:8mm;align-items:flex-start}
+.terms,.payment{flex:1;min-width:0;font-size:10px;overflow-wrap:anywhere}
+.terms h3,.payment h3{color:#1b2d91;border-bottom:1px solid #1b2d91;font-size:14px;margin:0 0 3mm;padding-bottom:1.5mm}
+.terms ul{padding-left:5mm;margin:0}
+.terms li{margin:2mm 0;line-height:1.4}
+.payment p{margin:2mm 0;overflow-wrap:anywhere;line-height:1.4}
+.payment b{color:#1b2d91}
+.qr{max-width:30mm;max-height:30mm;object-fit:contain;float:right;margin:0 0 2mm 3mm}
+.footer{position:absolute;bottom:12mm;left:12mm;right:12mm;border-top:2px solid #1b2d91;padding-top:4mm;display:flex;justify-content:space-between;align-items:flex-end;gap:6mm;font-size:9px;line-height:1.4}
+.footer strong{color:#1b2d91;font-size:11px}
+.signature{max-width:35mm;max-height:13mm;object-fit:contain;display:block;margin:0 auto 1mm}
+.sign{text-align:center;min-width:40mm;flex-shrink:0}
+.wave{position:absolute;bottom:0;left:0;width:100%;height:9mm;background:#1b2d91;clip-path:polygon(0 40%,25% 0,52% 45%,76% 80%,100% 45%,100% 100%,0 100%)}
+.wave:before{content:"";position:absolute;top:0;left:0;width:100%;height:2mm;background:#6d7ddd;transform:translateY(-1mm)}
+.muted{color:#666}
+.small{font-size:8.5px}
+</style>
+</head>
+<body>{% include "invoice_body.html" %}</body>
+</html>

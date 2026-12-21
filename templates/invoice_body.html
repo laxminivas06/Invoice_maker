@@ -1,0 +1,110 @@
+{% set assets = asset_uris if asset_uris is defined else {} %}
+<div class="invoice-page">
+  <header class="inv-top">
+    <div class="brand-area">
+      {% if cfg.logo %}
+        <img src="{{ assets.get('logo') or url_for('static', filename='uploads/' + cfg.logo, _external=True) }}" alt="Company logo">
+      {% else %}
+        <div>
+          <div class="brand-word">AIVONTRAA</div>
+          <div class="brand-sub">AUTOMATION PVT LTD</div>
+        </div>
+      {% endif %}
+    </div>
+    <div class="inv-title">INVOICE</div>
+  </header>
+
+  <section class="meta">
+    <div class="meta-left">
+      <h3>Bill To</h3>
+      <p><b>{{ inv.customer.name }}</b></p>
+      {% if inv.customer.phone %}<p>{{ inv.customer.phone }}</p>{% endif %}
+      {% if inv.customer.email %}<p>{{ inv.customer.email }}</p>{% endif %}
+      {% if inv.customer.address %}<p>{{ inv.customer.address }}</p>{% endif %}
+      {% if inv.customer.gstin %}<p><b>GSTIN:</b> {{ inv.customer.gstin }}</p>{% endif %}
+      {% if inv.customer.state %}<p>{{ inv.customer.state }} {{ inv.customer.state_code }}</p>{% endif %}
+    </div>
+    <div class="meta-right">
+      <p><b>Invoice No:</b> {{ inv.number }}</p>
+      <p><b>Invoice Date:</b> {{ inv.invoice_date }}</p>
+      {% if inv.due_date %}<p><b>Due Date:</b> {{ inv.due_date }}</p>{% endif %}
+      {% if inv.gst_enabled and cfg.gstin %}<p><b>Company GSTIN:</b> {{ cfg.gstin }}</p>{% endif %}
+    </div>
+  </section>
+
+  <div class="pill-head">
+    <span>Item / Description</span>
+    <span>Qty</span>
+    <span>Unit Price</span>
+    <span>Amount</span>
+  </div>
+
+  <table class="items">
+    <tbody>
+      {% for item in inv["items"] %}
+      <tr>
+        <td>
+          <b>{{ item.description }}</b>
+          {% if item.hsn_sac %}<div class="small muted">HSN/SAC: {{ item.hsn_sac }}</div>{% endif %}
+          {% if item.discount %}<div class="small muted">Discount: {{ item.discount_percent }}%</div>{% endif %}
+        </td>
+        <td>{{ '%g'|format(item.quantity) }}</td>
+        <td>{{ item.unit_price|currency(inv.currency) }}</td>
+        <td>{{ item.taxable|currency(inv.currency) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="totals">
+    <div><span>Subtotal</span><span>{{ inv.subtotal|currency(inv.currency) }}</span></div>
+    {% if inv.discount_total %}<div><span>Discount</span><span>- {{ inv.discount_total|currency(inv.currency) }}</span></div>{% endif %}
+    <div><span>Taxable value</span><span>{{ inv.taxable_total|currency(inv.currency) }}</span></div>
+    {% if inv.gst_enabled %}
+      {% if inv.tax_mode == 'intra' %}
+        <div><span>CGST ({{ '%g'|format(inv.gst_rate / 2) }}%)</span><span>{{ inv.cgst|currency(inv.currency) }}</span></div>
+        <div><span>SGST ({{ '%g'|format(inv.gst_rate / 2) }}%)</span><span>{{ inv.sgst|currency(inv.currency) }}</span></div>
+      {% else %}
+        <div><span>IGST ({{ '%g'|format(inv.gst_rate) }}%)</span><span>{{ inv.igst|currency(inv.currency) }}</span></div>
+      {% endif %}
+    {% endif %}
+    <div class="total"><span>Total Amount</span><span>{{ inv.grand_total|currency(inv.currency) }}</span></div>
+  </div>
+
+  <section class="bottom">
+    <div class="terms">
+      <h3>Terms &amp; Conditions</h3>
+      <ul>
+        {% for term in cfg.terms %}<li>{{ term }}</li>{% endfor %}
+      </ul>
+      {% if inv.notes %}<p><b>Note:</b> {{ inv.notes }}</p>{% endif %}
+    </div>
+    <div class="payment">
+      <h3>Payment Information</h3>
+      {% if cfg.qr_image %}
+        <img class="qr" src="{{ assets.get('qr_image') or url_for('static', filename='uploads/' + cfg.qr_image, _external=True) }}" alt="Payment QR">
+      {% endif %}
+      {% if cfg.account_holder %}<p><b>Account Holder:</b> {{ cfg.account_holder }}</p>{% endif %}
+      {% if cfg.account_number %}<p><b>Account No:</b> {{ cfg.account_number }}</p>{% endif %}
+      {% if cfg.ifsc %}<p><b>IFSC:</b> {{ cfg.ifsc }}</p>{% endif %}
+      {% if cfg.upi_id %}<p><b>UPI ID:</b> {{ cfg.upi_id }}</p>{% endif %}
+      {% if inv.due_date %}<p><b>Pay by:</b> {{ inv.due_date }}</p>{% endif %}
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div>
+      <strong>{{ cfg.company_name }}</strong>
+      <div>{{ cfg.address }}</div>
+      <div>{{ cfg.phone }} · {{ cfg.email }} · {{ cfg.website }}</div>
+      <div class="muted">{{ cfg.footer_note }}</div>
+    </div>
+    <div class="sign">
+      {% if cfg.signature %}
+        <img class="signature" src="{{ assets.get('signature') or url_for('static', filename='uploads/' + cfg.signature, _external=True) }}" alt="Signature">
+      {% endif %}
+      <b>Authorised Signatory</b>
+    </div>
+  </footer>
+  <div class="wave"></div>
+</div>

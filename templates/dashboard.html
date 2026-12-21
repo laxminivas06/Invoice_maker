@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Dashboard | AIVONTRAA{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">WORKSPACE</p>
+    <h1>Invoice dashboard</h1>
+    <p class="muted">Create, manage, download, and delete your business invoices.</p>
+  </div>
+  <a class="button primary" href="{{ url_for('new_invoice') }}">＋ Create invoice</a>
+</div>
+
+<div class="stats">
+  <div class="stat">
+    <span>Total invoices</span>
+    <strong>{{ total }}</strong>
+  </div>
+  <div class="stat">
+    <span>Issued invoices</span>
+    <strong>{{ issued }}</strong>
+  </div>
+  <div class="stat stat-totals">
+    <span>Total billed</span>
+    {% if currency_totals %}
+      <div class="currency-total-list">
+        {% for ct in currency_totals %}
+          <strong class="currency-total-item">{{ ct.formatted }} <small>{{ ct.code }}</small></strong>
+        {% endfor %}
+      </div>
+    {% else %}
+      <strong>{{ 0|currency(cfg.currency) }}</strong>
+    {% endif %}
+  </div>
+  <div class="stat">
+    <span>Company</span>
+    <strong class="stat-company">{{ cfg.company_short }}</strong>
+  </div>
+</div>
+
+<section class="panel">
+  <div class="panel-heading">
+    <h2>Recent invoices</h2>
+    <span class="muted tiny">Stored as editable structured JSON</span>
+  </div>
+  {% if invoices %}
+  <div class="table-wrap responsive-table-wrap">
+    <table class="responsive-table dashboard-table">
+      <thead>
+        <tr>
+          <th>Invoice</th>
+          <th>Customer</th>
+          <th>Date</th>
+          <th>Amount</th>
+          <th>Status</th>
+          <th class="actions-col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inv in invoices %}
+        <tr>
+          <td data-label="Invoice">
+            <div class="cell-stack">
+              <strong>{{ inv.number }}</strong>
+              <small>INVOICE</small>
+            </div>
+          </td>
+          <td data-label="Customer">{{ inv.customer.name }}</td>
+          <td data-label="Date">{{ inv.invoice_date }}</td>
+          <td data-label="Amount" class="amount">{{ inv.grand_total|currency(inv.currency) }}</td>
+          <td data-label="Status"><span class="pill issued">{{ inv.status }}</span></td>
+          <td data-label="Actions" class="row-actions">
+            <a class="button secondary small" href="{{ url_for('view_invoice', invoice_id=inv.id) }}">Open →</a>
+            <form method="post" action="{{ url_for('delete_invoice', invoice_id=inv.id) }}" class="inline-form" onsubmit="return confirm('Permanently delete invoice {{ inv.number }}? This will remove the invoice record and all exported PDF/PNG files.');">
+              <button type="submit" class="button danger small">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty">
+    <div class="empty-icon">▤</div>
+    <h3>No invoices yet</h3>
+    <p>Create your first AIVONTRAA invoice to get started.</p>
+    <a class="button primary" href="{{ url_for('new_invoice') }}">Create first invoice</a>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

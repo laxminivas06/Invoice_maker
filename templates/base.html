@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}AIVONTRAA INVOICE{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="{% if session.get('username') %}has-sidebar{% else %}auth-body{% endif %}">
+{% if session.get('username') %}
+<div class="mobile-bar">
+  <button type="button" class="menu-toggle" id="menu-toggle" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="false">
+    <span></span><span></span><span></span>
+  </button>
+  <a class="brand brand-compact" href="{{ url_for('dashboard') }}">AIVONTRAA <small>INVOICE STUDIO</small></a>
+  <a class="button primary small mobile-cta" href="{{ url_for('new_invoice') }}">＋ New</a>
+</div>
+<div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
+<aside class="sidebar" id="sidebar" aria-label="Main navigation">
+  <div class="sidebar-head">
+    <a class="brand" href="{{ url_for('dashboard') }}">AIVONTRAA <small>INVOICE STUDIO</small></a>
+    <button type="button" class="sidebar-close" id="sidebar-close" aria-label="Close navigation">×</button>
+  </div>
+  <nav class="sidebar-nav">
+    <a href="{{ url_for('dashboard') }}" class="{% if request.endpoint == 'dashboard' %}active{% endif %}">
+      <span class="nav-ico" aria-hidden="true">▤</span><span>Dashboard</span>
+    </a>
+    <a href="{{ url_for('new_invoice') }}" class="{% if request.endpoint == 'new_invoice' %}active{% endif %}">
+      <span class="nav-ico" aria-hidden="true">＋</span><span>New invoice</span>
+    </a>
+    <a href="{{ url_for('admin_settings') }}" class="{% if request.endpoint == 'admin_settings' %}active{% endif %}">
+      <span class="nav-ico" aria-hidden="true">⚙</span><span>Admin settings</span>
+    </a>
+  </nav>
+  <div class="sidebar-foot">
+    <div class="sidebar-user">Signed in as <strong>{{ session.get('username') }}</strong></div>
+    <form method="post" action="{{ url_for('logout') }}">
+      <button class="nav-logout" type="submit">Logout</button>
+    </form>
+  </div>
+</aside>
+{% endif %}
+<main class="{% if session.get('username') %}shell{% else %}auth-shell{% endif %}">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+      <div class="flash {{ category }}" role="status">{{ message }}</div>
+    {% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+<script>window.AIV_CURRENCIES = {{ currencies|tojson }};</script>
+<script src="{{ url_for('static', filename='js/currency.js') }}"></script>
+{% if session.get('username') %}
+<script>
+(function(){
+  const sidebar = document.getElementById("sidebar");
+  const backdrop = document.getElementById("sidebar-backdrop");
+  const toggle = document.getElementById("menu-toggle");
+  const closeBtn = document.getElementById("sidebar-close");
+  if (!sidebar || !backdrop || !toggle) return;
+  function setOpen(open){
+    sidebar.classList.toggle("open", open);
+    backdrop.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+    document.body.classList.toggle("nav-open", open);
+  }
+  toggle.addEventListener("click", () => setOpen(!sidebar.classList.contains("open")));
+  if (closeBtn) closeBtn.addEventListener("click", () => setOpen(false));
+  backdrop.addEventListener("click", () => setOpen(false));
+  sidebar.querySelectorAll("nav a").forEach(a => a.addEventListener("click", () => setOpen(false)));
+  document.addEventListener("keydown", e => { if (e.key === "Escape") setOpen(false); });
+})();
+</script>
+{% endif %}
+{% block scripts %}{% endblock %}
+</body>
+</html>

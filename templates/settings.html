@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Admin settings | AIVONTRAA{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">ADMINISTRATION</p>
+    <h1>Company &amp; invoice settings</h1>
+    <p class="muted">Changes apply to invoices created after saving. Previously issued invoices keep their saved company snapshot.</p>
+  </div>
+  <a class="button secondary" href="{{ url_for('dashboard') }}">← Dashboard</a>
+</div>
+
+<form method="post" enctype="multipart/form-data" class="settings-layout">
+  <section class="panel form-panel">
+    <h2>Company profile</h2>
+    <div class="fields two">
+      <label class="span-two">Registered company name<input name="company_name" value="{{ cfg.company_name }}" required></label>
+      <label>Short brand name<input name="company_short" value="{{ cfg.company_short }}"></label>
+      <label>Phone<input name="phone" value="{{ cfg.phone }}"></label>
+      <label class="span-two">Registered address<textarea name="address" rows="2">{{ cfg.address }}</textarea></label>
+      <label>Email<input name="email" value="{{ cfg.email }}"></label>
+      <label>Website<input name="website" value="{{ cfg.website }}"></label>
+      <label>Company logo<input type="file" name="logo_file" accept="image/png,image/jpeg,image/webp"></label>
+      <label>Authorised signature<input type="file" name="signature_file" accept="image/png,image/jpeg,image/webp"></label>
+    </div>
+    <div class="asset-preview">
+      {% if cfg.logo %}<img src="{{ url_for('static',filename='uploads/'+cfg.logo) }}" alt="Current logo">{% endif %}
+      {% if cfg.signature %}<img src="{{ url_for('static',filename='uploads/'+cfg.signature) }}" alt="Current signature">{% endif %}
+    </div>
+
+    <h2 class="section-gap">GST configuration</h2>
+    <div class="fields two">
+      <label class="check-field"><input type="checkbox" name="gst_enabled" {% if cfg.gst_enabled %}checked{% endif %}> Enable GST by default</label>
+      <label>Company GSTIN<input name="gstin" value="{{ cfg.gstin }}" placeholder="Enter GSTIN"></label>
+      <label>State<input name="state" value="{{ cfg.state }}"></label>
+      <label>State code<input name="state_code" value="{{ cfg.state_code }}"></label>
+      <label>Default GST rate
+        <select name="default_tax_rate">
+          {% for n in [0,5,12,18,28] %}
+            <option value="{{ n }}" {% if cfg.default_tax_rate|int==n %}selected{% endif %}>{{ n }}%</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Default tax treatment
+        <select name="tax_mode">
+          <option value="intra" {% if cfg.tax_mode=='intra' %}selected{% endif %}>CGST + SGST</option>
+          <option value="inter" {% if cfg.tax_mode=='inter' %}selected{% endif %}>IGST</option>
+        </select>
+      </label>
+    </div>
+  </section>
+
+  <section class="panel form-panel">
+    <h2>Payment information</h2>
+    <div class="fields">
+      <label>Account holder name<input name="account_holder" value="{{ cfg.account_holder }}"></label>
+      <label>Bank account number<input name="account_number" value="{{ cfg.account_number }}"></label>
+      <label>IFSC code<input name="ifsc" value="{{ cfg.ifsc }}"></label>
+      <label>UPI ID<input name="upi_id" value="{{ cfg.upi_id }}" placeholder="name@bank"></label>
+      <label>Payment QR image<input type="file" name="qr_file" accept="image/png,image/jpeg,image/webp"></label>
+    </div>
+    {% if cfg.qr_image %}<img class="qr-preview" src="{{ url_for('static',filename='uploads/'+cfg.qr_image) }}" alt="Current payment QR">{% endif %}
+
+    <h2 class="section-gap">Invoice preferences</h2>
+    <div class="fields two">
+      <label>Invoice prefix<input name="invoice_prefix" value="{{ cfg.invoice_prefix }}"></label>
+      <label>Next invoice sequence<input value="{{ cfg.next_number }}" disabled><small class="field-hint">Managed automatically by the system.</small></label>
+      <div class="field-group span-two">
+        <span class="field-label">Default currency</span>
+        <div class="currency-picker" data-currency-picker>
+          <input type="hidden" name="currency" value="{{ cfg.currency }}">
+          <button type="button" class="cp-trigger" aria-haspopup="listbox" aria-expanded="false"></button>
+          <div class="cp-panel" hidden>
+            <input type="search" class="cp-search" placeholder="Search currency, code, or country…" aria-label="Search currencies" autocomplete="off">
+            <ul class="cp-list" role="listbox" aria-label="Supported currencies"></ul>
+          </div>
+        </div>
+      </div>
+      <label class="span-two">Default payment due days<input type="number" min="0" max="365" name="payment_due_days" value="{{ cfg.payment_due_days }}"></label>
+    </div>
+    <label class="terms-label">Terms &amp; conditions <small>One condition per line. Up to 30 lines.</small><textarea name="terms" rows="6">{{ cfg.terms|join('\n') }}</textarea></label>
+    <label>Invoice footer note<input name="footer_note" value="{{ cfg.footer_note }}"></label>
+    <div class="form-actions"><button class="button primary" type="submit">Save settings</button></div>
+  </section>
+</form>
+{% endblock %}
