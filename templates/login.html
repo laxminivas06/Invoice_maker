@@ -28,22 +28,11 @@
       <p class="help error-text" id="google-auth-error" hidden></p>
     {% else %}
       <div class="flash notice">
-        Google Sign-In is not configured yet. Set <code>GOOGLE_CLIENT_ID</code> in your server environment to enable Google authentication for administrators and employees.
+        Google Sign-In is not configured yet. Set <code>GOOGLE_CLIENT_ID</code> to enable authentication.
       </div>
     {% endif %}
-    <p class="tiny muted">Employees and authorized users authenticate exclusively with Google.</p>
+    <p class="tiny muted">Only authorized Google accounts can access this application.</p>
   </div>
-
-  {% if local_login_enabled %}
-  <details class="local-login-details" {% if not google_client_id %}open{% endif %}>
-    <summary>Administrator password sign-in (break-glass)</summary>
-    <form method="post" class="stack compact-stack">
-      <label>Username<input name="username" autocomplete="username" required></label>
-      <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
-      <button class="button secondary full" type="submit">Sign in with password</button>
-    </form>
-  </details>
-  {% endif %}
 </section>
 {% endblock %}
 {% block scripts %}
