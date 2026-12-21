@@ -1,9 +1,25 @@
-import os, json, uuid, threading, re, base64, mimetypes, io
-import config
+import os, sys, json, uuid, threading, re, base64, mimetypes, io
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 from functools import wraps
+
+BASE = Path(__file__).resolve().parent
+if str(BASE) not in sys.path:
+    sys.path.insert(0, str(BASE))
+
+try:
+    import config
+except ImportError:
+    class _EnvConfig:
+        FLASK_SECRET_KEY = os.environ.get("FLASK_SECRET_KEY") or ("CHANGE-ME-before-production-" + uuid.uuid4().hex)
+        GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
+        GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
+        ADMIN_LOCAL_LOGIN = os.environ.get("ADMIN_LOCAL_LOGIN", "0") == "1"
+        COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "0") == "1"
+        PORT = int(os.environ.get("PORT", 5000))
+    config = _EnvConfig()
+
 from flask import (
     Flask, render_template, request, redirect, url_for,
     session, flash, send_file, abort, jsonify, g,
@@ -31,7 +47,6 @@ from rbac import (
     utc_now,
 )
 
-BASE = Path(__file__).resolve().parent
 DATA = BASE / "data"
 UPLOADS = BASE / "static" / "uploads"
 EXPORTS = DATA / "exports"
