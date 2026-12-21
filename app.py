@@ -46,6 +46,7 @@ from rbac import (
     can_download_invoice,
     utc_now,
 )
+from exporter import generate_pdf_bytes, generate_png_bytes
 
 DATA = BASE / "data"
 UPLOADS = BASE / "static" / "uploads"
@@ -996,28 +997,13 @@ def download_pdf(invoice_id):
     if not inv:
         abort(404)
     if inv.get("deleted") or str(inv.get("approval_status", "Approved")) != "Approved":
-        msg = "Only approved invoices can be downloaded."
-        if _is_api_request():
-            return jsonify({"ok": False, "error": msg}), 403
-        flash(msg, "error")
-        return redirect(url_for("view_invoice", invoice_id=invoice_id))
+        return jsonify({"ok": False, "error": "Only approved invoices can be downloaded."}), 403
     if not can_download_invoice(user, inv):
-        if _is_api_request():
-            return jsonify({"ok": False, "error": "You do not have permission to download this invoice."}), 403
-        flash("You do not have permission to download this invoice.", "error")
-        return redirect(url_for("dashboard"))
+        return jsonify({"ok": False, "error": "You do not have permission to download this invoice."}), 403
     try:
-        from playwright.sync_api import sync_playwright
         inv_cfg = inv.get("company_snapshot", settings())
         html = render_template("print_invoice.html", inv=inv, cfg=inv_cfg, asset_uris=export_asset_uris(inv_cfg))
-        with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
-            try:
-                page = browser.new_page()
-                page.set_content(html, wait_until="networkidle")
-                pdf_bytes = page.pdf(format="A4", print_background=True, prefer_css_page_size=True)
-            finally:
-                browser.close()
+        pdf_bytes = generate_pdf_bytes(html, inv, inv_cfg, UPLOADS)
         filename = f'{safe_export_name(inv["number"])}.pdf'
         response = send_file(
             io.BytesIO(pdf_bytes),
@@ -1025,14 +1011,14 @@ def download_pdf(invoice_id):
             download_name=filename,
             mimetype="application/pdf",
         )
+        response.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         response.headers["Pragma"] = "no-cache"
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response
     except Exception:
         app.logger.exception("PDF export failed")
-        flash("PDF export failed. Confirm Playwright Chromium is installed on the server.", "error")
-        return redirect(url_for("view_invoice", invoice_id=invoice_id))
+        return jsonify({"ok": False, "error": "PDF export failed on the server."}), 500
 
 
 @app.route("/invoice/<invoice_id>/png")
@@ -1043,28 +1029,13 @@ def download_png(invoice_id):
     if not inv:
         abort(404)
     if inv.get("deleted") or str(inv.get("approval_status", "Approved")) != "Approved":
-        msg = "Only approved invoices can be downloaded."
-        if _is_api_request():
-            return jsonify({"ok": False, "error": msg}), 403
-        flash(msg, "error")
-        return redirect(url_for("view_invoice", invoice_id=invoice_id))
+        return jsonify({"ok": False, "error": "Only approved invoices can be downloaded."}), 403
     if not can_download_invoice(user, inv):
-        if _is_api_request():
-            return jsonify({"ok": False, "error": "You do not have permission to download this invoice."}), 403
-        flash("You do not have permission to download this invoice.", "error")
-        return redirect(url_for("dashboard"))
+        return jsonify({"ok": False, "error": "You do not have permission to download this invoice."}), 403
     try:
-        from playwright.sync_api import sync_playwright
         inv_cfg = inv.get("company_snapshot", settings())
         html = render_template("print_invoice.html", inv=inv, cfg=inv_cfg, asset_uris=export_asset_uris(inv_cfg))
-        with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
-            try:
-                page = browser.new_page(viewport={"width": 1240, "height": 1754}, device_scale_factor=2)
-                page.set_content(html, wait_until="networkidle")
-                png_bytes = page.locator(".invoice-page").screenshot(type="png")
-            finally:
-                browser.close()
+        png_bytes = generate_png_bytes(html, inv, inv_cfg, UPLOADS)
         filename = f'{safe_export_name(inv["number"])}.png'
         response = send_file(
             io.BytesIO(png_bytes),
@@ -1072,14 +1043,14 @@ def download_png(invoice_id):
             download_name=filename,
             mimetype="image/png",
         )
+        response.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         response.headers["Pragma"] = "no-cache"
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response
     except Exception:
         app.logger.exception("PNG export failed")
-        flash("PNG export failed. Confirm Playwright Chromium is installed on the server.", "error")
-        return redirect(url_for("view_invoice", invoice_id=invoice_id))
+        return jsonify({"ok": False, "error": "PNG export failed on the server."}), 500
 
 
 # ---------- Administrator & Employee Management Pages ----------

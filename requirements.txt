@@ -3,3 +3,5 @@ playwright>=1.45,<2
 gunicorn>=22,<24
 google-auth>=2.29,<3
 requests>=2.31,<3
+reportlab>=4.1,<6
+pillow>=10,<12

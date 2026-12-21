@@ -23,8 +23,8 @@
       <a class="button secondary" href="{{ url_for('edit_invoice', invoice_id=inv.id) }}">Edit</a>
     {% endif %}
     {% if can_download_invoice(current_user, inv) %}
-      <a class="button secondary" href="{{ url_for('download_png', invoice_id=inv.id) }}" download>Download PNG</a>
-      <a class="button primary" href="{{ url_for('download_pdf', invoice_id=inv.id) }}" download>Download PDF</a>
+      <a class="button secondary" href="{{ url_for('download_png', invoice_id=inv.id) }}" download="{{ inv.number }}.png">Download PNG</a>
+      <a class="button primary" href="{{ url_for('download_pdf', invoice_id=inv.id) }}" download="{{ inv.number }}.pdf">Download PDF</a>
     {% endif %}
     {% if current_user.role == 'ADMIN' %}
       {% if inv.deleted %}
