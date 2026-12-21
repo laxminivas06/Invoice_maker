@@ -945,12 +945,19 @@ td small {
 .invoice-page {
   width: 210mm;
   min-height: 297mm;
-  padding: 12mm 12mm 38mm;
+  padding: 12mm 12mm 14mm;
   position: relative;
   overflow: hidden;
   background: #fff;
   color: #171717;
   font-family: "Segoe UI", Arial, "Noto Sans", "Noto Sans Arabic", "Helvetica Neue", sans-serif;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8mm;
+}
+.inv-main {
+  flex: 1 0 auto;
 }
 .inv-top {
   display: flex;
@@ -958,17 +965,22 @@ td small {
   align-items: center;
   gap: 8mm;
   border-bottom: 2px solid #1b2d91;
-  padding-bottom: 7mm;
+  padding-bottom: 6mm;
 }
 .brand-area {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
+  flex: 1;
 }
 .brand-area img {
-  max-width: 65mm;
-  max-height: 24mm;
+  max-width: 58mm;
+  max-height: 22mm;
+  width: auto;
+  height: auto;
   object-fit: contain;
+  display: block;
 }
 .brand-word {
   font-size: 25px;
@@ -988,12 +1000,13 @@ td small {
   letter-spacing: 2px;
   text-align: right;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 .meta {
   display: flex;
   justify-content: space-between;
   gap: 10mm;
-  padding: 8mm 2mm 6mm;
+  padding: 7mm 2mm 6mm;
 }
 .meta-left {
   flex: 1;
@@ -1002,8 +1015,8 @@ td small {
 }
 .meta h3 {
   color: #1b2d91;
-  margin: 0 0 4px;
-  font-size: 15px;
+  margin: 0 0 5px;
+  font-size: 14px;
 }
 .meta p {
   margin: 3px 0;
@@ -1013,12 +1026,13 @@ td small {
 }
 .meta-right {
   min-width: 65mm;
-  max-width: 80mm;
+  max-width: 82mm;
   overflow-wrap: anywhere;
 }
 .meta-right p {
-  font-size: 12px;
-  margin: 6px 0;
+  font-size: 11.5px;
+  margin: 5px 0;
+  line-height: 1.4;
 }
 .meta-right b {
   color: #1b2d91;
@@ -1027,7 +1041,7 @@ td small {
   background: #1b2d91;
   color: #fff;
   border-radius: 20px;
-  padding: 4mm 5mm;
+  padding: 3.5mm 5mm;
   display: grid;
   grid-template-columns: 2.2fr 0.55fr 1fr 1fr;
   gap: 3mm;
@@ -1045,11 +1059,12 @@ td small {
   table-layout: fixed;
 }
 .items td {
-  padding: 4mm 3mm;
+  padding: 3.5mm 3mm;
   border-bottom: 1px solid #e5e7eb;
   vertical-align: top;
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
+  line-height: 1.4;
 }
 .items td:nth-child(1) {
   width: 46%;
@@ -1071,7 +1086,7 @@ td small {
 }
 .totals {
   width: min(86mm, 54%);
-  margin: 10mm 0 8mm auto;
+  margin: 9mm 0 8mm auto;
   border-top: 2px solid #1b2d91;
   padding-top: 4mm;
   font-size: 11px;
@@ -1091,7 +1106,7 @@ td small {
   background: #1b2d91;
   color: #fff;
   border-radius: 24px;
-  padding: 4mm 6mm;
+  padding: 3.8mm 6mm;
   margin-top: 3mm;
   font-size: 13px;
   font-weight: bold;
@@ -1099,7 +1114,7 @@ td small {
 .bottom {
   display: flex;
   gap: 8mm;
-  margin-top: 8mm;
+  margin-top: 7mm;
   align-items: flex-start;
 }
 .terms, .payment {
@@ -1111,62 +1126,94 @@ td small {
 .terms h3, .payment h3 {
   color: #1b2d91;
   border-bottom: 1px solid #1b2d91;
-  font-size: 14px;
+  font-size: 13.5px;
   margin: 0 0 3mm;
   padding-bottom: 1.5mm;
 }
 .terms ul {
-  padding-left: 5mm;
+  padding-left: 4.5mm;
   margin: 0;
 }
 .terms li {
   margin: 2mm 0;
-  line-height: 1.4;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
-.payment p {
+.inv-note {
+  margin: 3mm 0 0;
+  line-height: 1.45;
+}
+.payment-body {
+  display: flex;
+  gap: 4mm;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.payment-details {
+  flex: 1;
+  min-width: 0;
+}
+.payment-details p {
   margin: 2mm 0;
   overflow-wrap: anywhere;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 .payment b {
   color: #1b2d91;
 }
+.payment-qr {
+  flex-shrink: 0;
+}
 .qr {
-  max-width: 30mm;
-  max-height: 30mm;
+  width: 28mm;
+  height: 28mm;
   object-fit: contain;
-  float: right;
-  margin: 0 0 2mm 3mm;
+  display: block;
+  border: 1px solid #eef0f5;
+  border-radius: 4px;
+  padding: 1mm;
+  background: #fff;
 }
 .footer {
-  position: absolute;
-  bottom: 12mm;
-  left: 12mm;
-  right: 12mm;
+  margin-top: auto;
   border-top: 2px solid #1b2d91;
   padding-top: 4mm;
+  padding-bottom: 5mm;
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
-  gap: 6mm;
+  gap: 8mm;
   font-size: 9px;
-  line-height: 1.4;
+  line-height: 1.45;
+}
+.footer-company {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .footer strong {
   color: #1b2d91;
   font-size: 11px;
-}
-.signature {
-  max-width: 35mm;
-  max-height: 13mm;
-  object-fit: contain;
   display: block;
-  margin: 0 auto 1mm;
+  margin-bottom: 1mm;
 }
 .sign {
   text-align: center;
-  min-width: 40mm;
+  min-width: 44mm;
   flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5mm;
+}
+.signature {
+  max-width: 38mm;
+  max-height: 14mm;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
 }
 .wave {
   position: absolute;
